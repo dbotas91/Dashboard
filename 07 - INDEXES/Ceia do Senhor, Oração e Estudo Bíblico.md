@@ -26,6 +26,7 @@ Estão organizados por ano-mês com referências às Tags.
 - [[2026-09]]
 - [[2026-10]]
 - [[2026-11]]
+- [[2026-12]]
 
 ### Todas as notas (ordenadas por data ascendente)
 - [[Reunião Zoom IQC - 01-02-2025]]
@@ -55,6 +56,7 @@ Estão organizados por ano-mês com referências às Tags.
 - [[Reunião Zoom IQC - 06-09-2026]]
 - [[Ceia e ED - 20-09-2026]]
 - [[Ceia e ED - 15-11-2026]]
+- [[Ceia e ED - 06-12-2026]]
 
 ## 2025
 ### Tags (Por ano-mês)

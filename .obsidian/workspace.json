@@ -113,7 +113,7 @@
             "state": {
               "type": "markdown",
               "state": {
-                "file": "06 - DAILY-WEEKLY TASKS/Ceia e ED - 06-12-2026.md",
+                "file": "07 - INDEXES/Ceia do Senhor, Oração e Estudo Bíblico.md",
                 "mode": "source",
                 "source": false,
                 "backlinks": true,
@@ -128,7 +128,27 @@
                 }
               },
               "icon": "lucide-file",
-              "title": "Ceia e ED - 06-12-2026"
+              "title": "Ceia do Senhor, Oração e Estudo Bíblico"
+            }
+          },
+          {
+            "id": "5d2197f694dbb7ef",
+            "type": "leaf",
+            "state": {
+              "type": "digital-garden-publication-center",
+              "state": {},
+              "icon": "book-up",
+              "title": "Publication Center"
+            }
+          },
+          {
+            "id": "3489b76615d19f3f",
+            "type": "leaf",
+            "state": {
+              "type": "hearth-home-view",
+              "state": {},
+              "icon": "hearth-crystal-themed",
+              "title": "Home"
             }
           },
           {
@@ -184,7 +204,7 @@
             }
           }
         ],
-        "currentTab": 5
+        "currentTab": 6
       }
     ],
     "direction": "vertical"
@@ -456,11 +476,11 @@
       "obsidian-git:Open Git source control": false
     }
   },
-  "active": "70458a5d881c30d0",
+  "active": "5d2197f694dbb7ef",
   "lastOpenFiles": [
-    "06 - DAILY-WEEKLY TASKS/Ceia e ED - 15-11-2026.md",
     "06 - DAILY-WEEKLY TASKS/Ceia e ED - 06-12-2026.md",
-    "03 - ROUGH NOTES (FLEETING ZETTEL)/2026-12.md",
+    "06 - DAILY-WEEKLY TASKS/Ceia e ED - 15-11-2026.md",
+    "10 - TAGS/2026-12.md",
     "04 - RESOURCES MATERIAL (PARA ZETTEL)/Bookmarks Web/“Preso por ter cão e preso por não ter”, origem e significado - Mitologia em Português.md",
     "01 - PROJECTS (PARA)/IQC Maintenance/guia-tmux-completo.md",
     "11 - TEMPLATES/Estudos Bíblicos.md",
