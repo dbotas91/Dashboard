@@ -10984,7 +10984,7 @@ var RepositoryConnection = class {
         if (response.status === 200) {
           return response.data;
         }
-      } catch (error) {
+      } catch (e) {
         throw new Error(
           `Could not get file ${""} from repository ${this.getRepositoryName()}`
         );
@@ -11010,7 +11010,7 @@ var RepositoryConnection = class {
         if (response.status === 200 && !Array.isArray(response.data) && response.data.type === "file") {
           return response.data;
         }
-      } catch (error) {
+      } catch (e) {
         throw new Error(
           `Could not get file ${path} from repository ${this.getRepositoryName()}`
         );
@@ -30228,22 +30228,82 @@ var { toString } = Object.prototype;
 var { getPrototypeOf } = Object;
 var { iterator, toStringTag } = Symbol;
 var hasOwnProperty2 = (({ hasOwnProperty: hasOwnProperty3 }) => (obj, prop2) => hasOwnProperty3.call(obj, prop2))(Object.prototype);
+var isUnsafeObjectKey = (prop2) => typeof prop2 === "string" && (prop2 === "__proto__" || prop2 === "constructor" || prop2 === "prototype");
+var isPrototypeBoundary = (obj, prototype2, source2) => obj === Object.prototype || !source2 && prototype2 === null;
+var isSafeAndFullyMutable = (obj) => {
+  if (!Object.isExtensible(obj)) {
+    return false;
+  }
+  const props = Object.getOwnPropertyNames(obj);
+  if (Object.getOwnPropertySymbols) {
+    props.push(...Object.getOwnPropertySymbols(obj));
+  }
+  return props.every((prop2) => {
+    if (isUnsafeObjectKey(prop2)) {
+      return false;
+    }
+    const descriptor = Object.getOwnPropertyDescriptor(obj, prop2);
+    return !!descriptor && descriptor.configurable && descriptor.writable === true;
+  });
+};
 var hasOwnInPrototypeChain = (thing, prop2) => {
   let obj = thing;
   const seen = [];
-  while (obj != null && obj !== Object.prototype) {
+  while (obj != null) {
     if (seen.indexOf(obj) !== -1) {
       return false;
     }
     seen.push(obj);
+    const prototype2 = getPrototypeOf(obj);
+    if (isPrototypeBoundary(obj, prototype2, obj === thing)) {
+      return false;
+    }
     if (hasOwnProperty2(obj, prop2)) {
       return true;
     }
-    obj = getPrototypeOf(obj);
+    obj = prototype2;
   }
   return false;
 };
 var getSafeProp = (obj, prop2) => obj != null && hasOwnInPrototypeChain(obj, prop2) ? obj[prop2] : void 0;
+var toSafeFlatObject = (thing) => {
+  if (thing == null || typeof thing !== "object" && typeof thing !== "function") {
+    return thing;
+  }
+  const sourcePrototype = getPrototypeOf(thing);
+  if (sourcePrototype === null && isSafeAndFullyMutable(thing)) {
+    return thing;
+  }
+  const result = /* @__PURE__ */ Object.create(null);
+  const merged = /* @__PURE__ */ Object.create(null);
+  const seen = [];
+  let current = thing;
+  while (current != null) {
+    if (seen.indexOf(current) !== -1) {
+      break;
+    }
+    seen.push(current);
+    const prototype2 = current === thing ? sourcePrototype : getPrototypeOf(current);
+    if (isPrototypeBoundary(current, prototype2, current === thing)) {
+      break;
+    }
+    const props = Object.getOwnPropertyNames(current);
+    if (Object.getOwnPropertySymbols) {
+      props.push(...Object.getOwnPropertySymbols(current));
+    }
+    for (const prop2 of props) {
+      if (isUnsafeObjectKey(prop2)) {
+        continue;
+      }
+      if (!hasOwnProperty2(merged, prop2)) {
+        result[prop2] = thing[prop2];
+        merged[prop2] = true;
+      }
+    }
+    current = prototype2;
+  }
+  return result;
+};
 var kindOf = /* @__PURE__ */ ((cache) => (thing) => {
   const str = toString.call(thing);
   return cache[str] || (cache[str] = str.slice(8, -1).toLowerCase());
@@ -30278,10 +30338,16 @@ var isPlainObject3 = (val) => {
     return false;
   }
   const prototype2 = getPrototypeOf(val);
-  return (prototype2 === null || prototype2 === Object.prototype || getPrototypeOf(prototype2) === null) && // Treat any genuine (non-Object.prototype-polluted) Symbol.toStringTag or
-  // Symbol.iterator as evidence the value is a tagged/iterable type rather
-  // than a plain object, while ignoring keys injected onto Object.prototype.
-  !hasOwnInPrototypeChain(val, toStringTag) && !hasOwnInPrototypeChain(val, iterator);
+  return (prototype2 === null || prototype2 === Object.prototype || getPrototypeOf(prototype2) === null) && // Treat own Symbol.toStringTag or Symbol.iterator members as evidence the
+  // value is tagged/iterable, ignoring members reachable only through shared
+  // or terminal prototype boundaries. This is exactly what
+  // hasOwnInPrototypeChain(val, prop) computes here: every prototype admitted
+  // above (null, Object.prototype, or a terminal null-prototype template) is
+  // a boundary, so the walk never inspects anything but `val`'s own members,
+  // and stops before even those when `val` is itself the boundary
+  // Object.prototype. Checking that inline avoids allocating the walker's
+  // `seen` list twice per call on the mergeConfig / merge hot path.
+  (isPrototypeBoundary(val, prototype2, true) || !hasOwnProperty2(val, toStringTag) && !hasOwnProperty2(val, iterator));
 };
 var isEmptyObject = (val) => {
   if (!isObject(val) || isBuffer(val)) {
@@ -30301,6 +30367,7 @@ var isReactNativeBlob = (value) => {
 var isReactNative = (formData) => formData && typeof formData.getParts !== "undefined";
 var isBlob = kindOfTest("Blob");
 var isFileList = kindOfTest("FileList");
+var isSet = kindOfTest("Set");
 var isStream = (val) => isObject(val) && isFunction(val.pipe);
 function getGlobal() {
   if (typeof globalThis !== "undefined") return globalThis;
@@ -30381,11 +30448,21 @@ var isContextDefined = (context2) => !isUndefined2(context2) && context2 !== _gl
 function merge2(...objs) {
   const { caseless, skipUndefined } = isContextDefined(this) && this || {};
   const result = {};
+  const lowerCaseKeys = caseless ? /* @__PURE__ */ Object.create(null) : null;
   const assignValue = (val, key2) => {
     if (key2 === "__proto__" || key2 === "constructor" || key2 === "prototype") {
       return;
     }
-    const targetKey = caseless && typeof key2 === "string" && findKey(result, key2) || key2;
+    let targetKey = key2;
+    if (lowerCaseKeys && typeof key2 === "string") {
+      const lowerKey = key2.toLowerCase();
+      const knownKey = lowerCaseKeys[lowerKey];
+      if (knownKey !== void 0 && hasOwnProperty2(result, knownKey)) {
+        targetKey = knownKey;
+      } else {
+        lowerCaseKeys[lowerKey] = key2;
+      }
+    }
     const existing = hasOwnProperty2(result, targetKey) ? result[targetKey] : void 0;
     if (isPlainObject3(existing) && isPlainObject3(val)) {
       result[targetKey] = merge2(existing, val);
@@ -30403,7 +30480,7 @@ function merge2(...objs) {
       continue;
     }
     forEach(source2, assignValue);
-    if (typeof source2 !== "object" || isArray(source2)) {
+    if (typeof source2 !== "object" || isArray(source2) || !Object.getOwnPropertySymbols) {
       continue;
     }
     const symbols = Object.getOwnPropertySymbols(source2);
@@ -30499,7 +30576,24 @@ var toArray = (thing) => {
   if (!thing) return null;
   if (isArray(thing)) return thing;
   let i = thing.length;
-  if (!isNumber2(i)) return null;
+  if (!Number.isSafeInteger(i) || i < 0 || i > 4294967295) return null;
+  const indexes = /* @__PURE__ */ new Set();
+  const seen = /* @__PURE__ */ new Set();
+  let source2 = thing;
+  while (source2 != null && indexes.size < i) {
+    if (seen.has(source2)) return null;
+    seen.add(source2);
+    const prototype2 = getPrototypeOf(source2);
+    if (isPrototypeBoundary(source2, prototype2, source2 === thing)) break;
+    Object.getOwnPropertyNames(source2).forEach((key2) => {
+      const index3 = +key2;
+      if (Number.isInteger(index3) && index3 >= 0 && index3 < i && String(index3) === key2 && hasOwnProperty2(source2, key2)) {
+        indexes.add(index3);
+      }
+    });
+    source2 = prototype2;
+  }
+  if (indexes.size !== i) return null;
   const arr = new Array(i);
   while (i-- > 0) {
     arr[i] = thing[i];
@@ -30596,11 +30690,20 @@ var toJSONObject = (obj) => {
       }
       if (!("toJSON" in source2)) {
         visited.add(source2);
-        const target = isArray(source2) ? [] : {};
-        forEach(source2, (value, key2) => {
-          const reducedValue = visit(value);
-          !isUndefined2(reducedValue) && (target[key2] = reducedValue);
-        });
+        let target;
+        if (isSet(source2)) {
+          target = [];
+          for (const value of source2) {
+            const reducedValue = visit(value);
+            !isUndefined2(reducedValue) && target.push(reducedValue);
+          }
+        } else {
+          target = isArray(source2) ? [] : {};
+          forEach(source2, (value, key2) => {
+            const reducedValue = visit(value);
+            !isUndefined2(reducedValue) && (target[key2] = reducedValue);
+          });
+        }
         visited.delete(source2);
         return target;
       }
@@ -30681,6 +30784,7 @@ var utils_default = {
   // an alias to avoid ESLint no-prototype-builtins detection
   hasOwnInPrototypeChain,
   getSafeProp,
+  toSafeFlatObject,
   reduceDescriptors,
   freezeMethods,
   toObjectSet,
@@ -30721,7 +30825,7 @@ var ignoreDuplicateOf = utils_default.toObjectSet([
   "user-agent"
 ]);
 var parseHeaders_default = (rawHeaders) => {
-  const parsed = {};
+  const parsed = /* @__PURE__ */ Object.create(null);
   let key2;
   let val;
   let i;
@@ -30729,17 +30833,18 @@ var parseHeaders_default = (rawHeaders) => {
     i = line.indexOf(":");
     key2 = line.substring(0, i).trim().toLowerCase();
     val = line.substring(i + 1).trim();
-    if (!key2 || parsed[key2] && ignoreDuplicateOf[key2]) {
+    const hasKey = utils_default.hasOwnProp(parsed, key2);
+    if (!key2 || hasKey && utils_default.hasOwnProp(ignoreDuplicateOf, key2)) {
       return;
     }
     if (key2 === "set-cookie") {
-      if (parsed[key2]) {
+      if (hasKey) {
         parsed[key2].push(val);
       } else {
         parsed[key2] = [val];
       }
     } else {
-      parsed[key2] = parsed[key2] ? parsed[key2] + ", " + val : val;
+      parsed[key2] = hasKey ? parsed[key2] + ", " + val : val;
     }
   });
   return parsed;
@@ -30803,10 +30908,96 @@ function parseTokens(str) {
   }
   return tokens;
 }
+var parameterNameRE = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
+function trimOWS(value) {
+  let start = 0;
+  let end = value.length;
+  while (start < end) {
+    const code = value.charCodeAt(start);
+    if (code !== 9 && code !== 32) {
+      break;
+    }
+    start += 1;
+  }
+  while (end > start) {
+    const code = value.charCodeAt(end - 1);
+    if (code !== 9 && code !== 32) {
+      break;
+    }
+    end -= 1;
+  }
+  return start === 0 && end === value.length ? value : value.slice(start, end);
+}
+function decodeQuotedString(value) {
+  const last = value.length - 1;
+  if (last < 1 || value.charCodeAt(0) !== 34 || value.charCodeAt(last) !== 34) {
+    return value;
+  }
+  let decoded = "";
+  for (let i = 1; i < last; i++) {
+    const code = value.charCodeAt(i);
+    if (code === 34) {
+      return value;
+    }
+    if (code === 92) {
+      i += 1;
+      if (i >= last) {
+        return value;
+      }
+    }
+    decoded += value[i];
+  }
+  return decoded;
+}
+function parseParameters(value) {
+  const parameters = /* @__PURE__ */ Object.create(null);
+  const str = String(value);
+  let start = 0;
+  let quoted = false;
+  let escaped = false;
+  function parseParameter(end) {
+    const part = trimOWS(str.slice(start, end));
+    const equals4 = part.indexOf("=");
+    if (equals4 < 1) {
+      return;
+    }
+    const name = trimOWS(part.slice(0, equals4));
+    if (!parameterNameRE.test(name)) {
+      return;
+    }
+    const normalizedName = name.toLowerCase();
+    if (normalizedName === "__proto__" || normalizedName === "constructor" || normalizedName === "prototype") {
+      return;
+    }
+    const parameterValue = trimOWS(part.slice(equals4 + 1));
+    parameters[normalizedName] = decodeQuotedString(parameterValue);
+  }
+  for (let i = 0; i < str.length; i++) {
+    const code = str.charCodeAt(i);
+    if (quoted) {
+      if (escaped) {
+        escaped = false;
+      } else if (code === 92) {
+        escaped = true;
+      } else if (code === 34) {
+        quoted = false;
+      }
+    } else if (code === 34) {
+      quoted = true;
+    } else if (code === 44 || code === 59) {
+      parseParameter(i);
+      start = i + 1;
+    }
+  }
+  parseParameter(str.length);
+  return parameters;
+}
 var isValidHeaderName = (str) => /^[-_a-zA-Z0-9^`|~,!#$%&'*+.]+$/.test(str.trim());
+var PROTO_HEADER_SLOT = "__Proto__";
+var headerSlot = (name) => name === "__proto__" ? PROTO_HEADER_SLOT : name;
 function matchHeaderValue(context2, value, header, filter2, isHeaderNameFilter) {
   if (utils_default.isFunction(filter2)) {
-    return filter2.call(this, value, header);
+    return filter2.call(context2, value, header);
   }
   if (isHeaderNameFilter) {
     value = header;
@@ -30851,7 +31042,7 @@ var AxiosHeaders = class {
       }
       const key2 = utils_default.findKey(self3, lHeader);
       if (!key2 || self3[key2] === void 0 || _rewrite === true || _rewrite === void 0 && self3[key2] !== false) {
-        self3[key2 || _header] = normalizeValue(_value);
+        self3[headerSlot(key2 || _header)] = normalizeValue(_value);
       }
     }
     const setHeaders = (headers, _rewrite) => utils_default.forEach(headers, (_value, _header) => setHeader(_value, _header, _rewrite));
@@ -30944,7 +31135,7 @@ var AxiosHeaders = class {
   }
   normalize(format) {
     const self3 = this;
-    const headers = {};
+    const headers = /* @__PURE__ */ Object.create(null);
     utils_default.forEach(this, (value, header) => {
       const key2 = utils_default.findKey(headers, header);
       if (key2) {
@@ -30952,7 +31143,7 @@ var AxiosHeaders = class {
         delete self3[header];
         return;
       }
-      const normalized = format ? formatHeader(header) : String(header).trim();
+      const normalized = headerSlot(format ? formatHeader(header) : String(header).trim());
       if (normalized !== header) {
         delete self3[header];
       }
@@ -30978,13 +31169,17 @@ var AxiosHeaders = class {
     return Object.entries(this.toJSON()).map(([header, value]) => header + ": " + value).join("\n");
   }
   getSetCookie() {
-    return this.get("set-cookie") || [];
+    const value = this.get("set-cookie");
+    return utils_default.isArray(value) ? value : value == null || value === false ? [] : [value];
   }
   get [Symbol.toStringTag]() {
     return "AxiosHeaders";
   }
   static from(thing) {
     return thing instanceof this ? thing : new this(thing);
+  }
+  static parseParameters(value) {
+    return parseParameters(value);
   }
   static concat(first, ...targets) {
     const computed = new this(first);
@@ -31011,6 +31206,7 @@ var AxiosHeaders = class {
 AxiosHeaders.accessor([
   "Content-Type",
   "Content-Length",
+  "Content-Encoding",
   "Accept",
   "Accept-Encoding",
   "User-Agent",
@@ -31081,9 +31277,52 @@ function redactConfig(config, redactKeys) {
   };
   return visit(config);
 }
+function stringifySafely(value) {
+  try {
+    return String(value);
+  } catch (err) {
+    return "";
+  }
+}
+function aggregateErrorMessage(error) {
+  const message = error.errors.map((entry) => {
+    try {
+      return entry && entry.message ? stringifySafely(entry.message) : stringifySafely(entry);
+    } catch (err) {
+      return "";
+    }
+  }).filter(Boolean).join("; ");
+  return message || error.name || "AggregateError";
+}
+var CAUSED_BY_SEPARATOR = "\nCaused by: ";
+var $causeStack = /* @__PURE__ */ Symbol("causeStack");
+function getCauseStackIndex(error, stack2) {
+  const causeStack = utils_default.hasOwnProp(error, $causeStack) && error[$causeStack];
+  return causeStack && stack2.endsWith(causeStack) ? stack2.length - causeStack.length : -1;
+}
+function appendCauseStack(target, source2) {
+  try {
+    const sourceStack = source2 && source2.stack;
+    if (typeof sourceStack !== "string" || !sourceStack) {
+      return;
+    }
+    const targetStack = target.stack;
+    if (typeof targetStack !== "string" || !targetStack) {
+      return;
+    }
+    const causeStack = CAUSED_BY_SEPARATOR + sourceStack;
+    target.stack = targetStack + causeStack;
+    Object.defineProperty(target, $causeStack, { __proto__: null, value: causeStack });
+  } catch (e) {
+  }
+}
 var AxiosError = class _AxiosError extends Error {
   static from(error, code, config, request2, response, customProps) {
-    const axiosError = new _AxiosError(error.message, code || error.code, config, request2, response);
+    let message = error.message;
+    if (!message && utils_default.isArray(error.errors) && error.errors.length) {
+      message = aggregateErrorMessage(error);
+    }
+    const axiosError = new _AxiosError(message, code || error.code, config, request2, response);
     Object.defineProperty(axiosError, "cause", {
       __proto__: null,
       value: error,
@@ -31092,6 +31331,7 @@ var AxiosError = class _AxiosError extends Error {
       configurable: true
     });
     axiosError.name = error.name;
+    appendCauseStack(axiosError, error);
     if (error.status != null && axiosError.status == null) {
       axiosError.status = error.status;
     }
@@ -31198,24 +31438,16 @@ function toFormData(obj, formData, options) {
     throw new TypeError("target must be an object");
   }
   formData = formData || new (null_default || FormData)();
-  options = utils_default.toFlatObject(
-    options,
-    {
-      metaTokens: true,
-      dots: false,
-      indexes: false
-    },
-    false,
-    function defined(option2, source2) {
-      return !utils_default.isUndefined(source2[option2]);
-    }
-  );
-  const metaTokens = options.metaTokens;
-  const visitor = options.visitor || defaultVisitor;
-  const dots = options.dots;
-  const indexes = options.indexes;
-  const _Blob = options.Blob || typeof Blob !== "undefined" && Blob;
-  const maxDepth = options.maxDepth === void 0 ? DEFAULT_FORM_DATA_MAX_DEPTH : options.maxDepth;
+  const option2 = (name, fallback2) => {
+    const value = utils_default.getSafeProp(options, name);
+    return utils_default.isUndefined(value) ? fallback2 : value;
+  };
+  const metaTokens = option2("metaTokens", true);
+  const visitor = option2("visitor") || defaultVisitor;
+  const dots = option2("dots", false);
+  const indexes = option2("indexes", false);
+  const _Blob = option2("Blob") || typeof Blob !== "undefined" && Blob;
+  const maxDepth = option2("maxDepth", DEFAULT_FORM_DATA_MAX_DEPTH);
   const useBlob = _Blob && utils_default.isSpecCompliantForm(formData);
   const stack2 = [];
   if (!utils_default.isFunction(visitor)) {
@@ -31236,10 +31468,13 @@ function toFormData(obj, formData, options) {
       if (useBlob && typeof _Blob === "function") {
         return new _Blob([value]);
       }
-      if (typeof Buffer !== "undefined") {
-        return Buffer.from(value);
+      if (null_default && null_default.isBufferAvailable()) {
+        return null_default.from(value);
       }
-      throw new AxiosError_default("Blob is not supported. Use a Buffer instead.", AxiosError_default.ERR_NOT_SUPPORT);
+      throw new AxiosError_default(
+        "Blob is not supported. Use a Buffer instead.",
+        AxiosError_default.ERR_NOT_SUPPORT
+      );
     }
     return value;
   }
@@ -31385,9 +31620,53 @@ function buildURL(url, params, options) {
 }
 
 // node_modules/axios/lib/core/InterceptorManager.js
+var $internals2 = /* @__PURE__ */ Symbol("internals");
+function countHandlers(handlers) {
+  return handlers ? handlers.length : 0;
+}
+function trimHandlers(handlers) {
+  if (!handlers) {
+    return;
+  }
+  while (handlers.length && handlers[handlers.length - 1] === null) {
+    handlers.pop();
+  }
+}
+function normalizeHandlerId(id) {
+  if (typeof id === "string" && id !== "" && String(Number(id)) === id) {
+    return Number(id);
+  }
+  return id;
+}
+function syncHandlerEntries(manager, internals) {
+  const handlers = manager.handlers;
+  const length = countHandlers(handlers);
+  if (handlers !== internals.handlersRef) {
+    internals.handlersRef = handlers;
+    internals.handlerEntries.clear();
+  } else if (length !== internals.handlersLength) {
+    if (!length) {
+      internals.handlerEntries.clear();
+    } else {
+      internals.handlerEntries.forEach(function removeStaleEntry(entry, id) {
+        if (handlers[entry.index] !== entry.handler) {
+          internals.handlerEntries.delete(id);
+        }
+      });
+    }
+  }
+  internals.handlersLength = length;
+}
 var InterceptorManager = class {
   constructor() {
     this.handlers = [];
+    this[$internals2] = {
+      handlersRef: this.handlers,
+      handlersLength: this.handlers.length,
+      handlerEntries: /* @__PURE__ */ new Map(),
+      iterationDepth: 0,
+      nextId: 0
+    };
   }
   /**
    * Add a new interceptor to the stack
@@ -31399,13 +31678,27 @@ var InterceptorManager = class {
    * @return {Number} An ID used to remove interceptor later
    */
   use(fulfilled, rejected, options) {
-    this.handlers.push({
+    const handler = {
       fulfilled,
       rejected,
-      synchronous: options ? options.synchronous : false,
-      runWhen: options ? options.runWhen : null
+      // Options from a class or template object are read as usual; a value
+      // only inherited from Object.prototype is ignored.
+      synchronous: options && utils_default.hasOwnInPrototypeChain(options, "synchronous") ? options.synchronous : false,
+      runWhen: options && utils_default.hasOwnInPrototypeChain(options, "runWhen") ? options.runWhen : null
+    };
+    const internals = this[$internals2];
+    if (this.handlers == null) {
+      this.handlers = [];
+    }
+    syncHandlerEntries(this, internals);
+    const id = internals.nextId++;
+    this.handlers.push(handler);
+    internals.handlerEntries.set(id, {
+      handler,
+      index: this.handlers.length - 1
     });
-    return this.handlers.length - 1;
+    internals.handlersLength = this.handlers.length;
+    return id;
   }
   /**
    * Remove an interceptor from the stack
@@ -31415,8 +31708,20 @@ var InterceptorManager = class {
    * @returns {void}
    */
   eject(id) {
-    if (this.handlers[id]) {
-      this.handlers[id] = null;
+    const internals = this[$internals2];
+    syncHandlerEntries(this, internals);
+    const handlerId = normalizeHandlerId(id);
+    const entry = internals.handlerEntries.get(handlerId);
+    if (entry) {
+      internals.handlerEntries.delete(handlerId);
+      if (this.handlers[entry.index] !== entry.handler) {
+        return;
+      }
+      this.handlers[entry.index] = null;
+      if (!internals.iterationDepth) {
+        trimHandlers(this.handlers);
+        internals.handlersLength = this.handlers.length;
+      }
     }
   }
   /**
@@ -31427,6 +31732,7 @@ var InterceptorManager = class {
   clear() {
     if (this.handlers) {
       this.handlers = [];
+      syncHandlerEntries(this, this[$internals2]);
     }
   }
   /**
@@ -31440,11 +31746,22 @@ var InterceptorManager = class {
    * @returns {void}
    */
   forEach(fn) {
-    utils_default.forEach(this.handlers, function forEachHandler(h) {
-      if (h !== null) {
-        fn(h);
+    const internals = this[$internals2];
+    syncHandlerEntries(this, internals);
+    internals.iterationDepth++;
+    try {
+      utils_default.forEach(this.handlers, function forEachHandler(h) {
+        if (h !== null) {
+          fn(h);
+        }
+      });
+    } finally {
+      if (!--internals.iterationDepth) {
+        syncHandlerEntries(this, internals);
+        trimHandlers(this.handlers);
+        internals.handlersLength = countHandlers(this.handlers);
       }
-    });
+    }
   }
 };
 var InterceptorManager_default = InterceptorManager;
@@ -31456,7 +31773,8 @@ var transitional_default = {
   clarifyTimeoutError: false,
   legacyInterceptorReqResOrdering: true,
   advertiseZstdAcceptEncoding: false,
-  validateStatusUndefinedResolves: true
+  validateStatusUndefinedResolves: true,
+  encodeBasicAuthUsername: false
 };
 
 // node_modules/axios/lib/platform/browser/classes/URLSearchParams.js
@@ -31525,7 +31843,7 @@ function throwIfDepthExceeded(index3) {
 }
 function parsePropPath(name) {
   const path = [];
-  const pattern = /\w+|\[(\w*)]/g;
+  const pattern = /[^.[\]]+|\[([^.[\]]*)]/g;
   let match2;
   while ((match2 = pattern.exec(name)) !== null) {
     throwIfDepthExceeded(path.length);
@@ -31545,6 +31863,24 @@ function arrayToObject(arr) {
   }
   return obj;
 }
+function normalizeArray(value) {
+  if (!utils_default.isArray(value)) return value;
+  const keys = Object.keys(value);
+  return keys.length !== value.length || keys.some((key2, index3) => key2 !== String(index3)) ? arrayToObject(value) : value;
+}
+function normalizeArrays(obj) {
+  const pending2 = [obj];
+  while (pending2.length) {
+    const target = pending2.pop();
+    Object.keys(target).forEach((key2) => {
+      const value = target[key2] = normalizeArray(target[key2]);
+      if (utils_default.isArray(value) || utils_default.isPlainObject(value)) {
+        pending2.push(value);
+      }
+    });
+  }
+  return obj;
+}
 function formDataToJSON(formData) {
   function buildPath(path, value, target, index3) {
     throwIfDepthExceeded(index3);
@@ -31555,6 +31891,7 @@ function formDataToJSON(formData) {
     name = !name && utils_default.isArray(target) ? target.length : name;
     if (isLast) {
       if (utils_default.hasOwnProp(target, name)) {
+        target[name] = normalizeArray(target[name]);
         target[name] = utils_default.isArray(target[name]) ? target[name].concat(value) : [target[name], value];
       } else {
         target[name] = value;
@@ -31575,15 +31912,31 @@ function formDataToJSON(formData) {
     utils_default.forEachEntry(formData, (name, value) => {
       buildPath(parsePropPath(name), value, obj, 0);
     });
-    return obj;
+    return normalizeArrays(obj);
   }
   return null;
 }
 var formDataToJSON_default = formDataToJSON;
 
+// node_modules/axios/lib/core/methodList.js
+var methodList = Object.freeze([
+  "get",
+  "delete",
+  "head",
+  "options",
+  "post",
+  "put",
+  "patch",
+  "purge",
+  "link",
+  "unlink",
+  "query"
+]);
+var methodList_default = methodList;
+
 // node_modules/axios/lib/defaults/index.js
 var own = (obj, key2) => obj != null && utils_default.hasOwnProp(obj, key2) ? obj[key2] : void 0;
-function stringifySafely(rawValue, parser, encoder) {
+function stringifySafely2(rawValue, parser, encoder) {
   if (utils_default.isString(rawValue)) {
     try {
       (parser || JSON.parse)(rawValue);
@@ -31639,7 +31992,7 @@ var defaults = {
       }
       if (isObjectPayload || hasJSONContentType) {
         headers.setContentType("application/json", false);
-        return stringifySafely(data);
+        return stringifySafely2(data);
       }
       return data;
     }
@@ -31693,7 +32046,7 @@ var defaults = {
     }
   }
 };
-utils_default.forEach(["delete", "get", "head", "post", "put", "patch", "query"], (method) => {
+utils_default.forEach(methodList_default, (method) => {
   defaults.headers[method] = {};
 });
 var defaults_default = defaults;
@@ -31751,11 +32104,104 @@ function settle(resolve, reject, response) {
   }
 }
 
+// node_modules/axios/lib/helpers/normalizeURLForProtocolCheck.js
+var urlParserControlCharacters = /[\t\n\r]/g;
+function normalizeURLForProtocolCheck(url) {
+  if (typeof url !== "string") {
+    return url;
+  }
+  let start = 0;
+  while (start < url.length && url.charCodeAt(start) <= 32) {
+    start++;
+  }
+  return url.slice(start).replace(urlParserControlCharacters, "");
+}
+
 // node_modules/axios/lib/helpers/parseProtocol.js
 function parseProtocol(url) {
   const match2 = /^([-+\w]{1,25}):(?:\/\/)?/.exec(url);
-  return match2 && match2[1] || "";
+  return match2 && match2[1].toLowerCase() || "";
 }
+
+// node_modules/axios/lib/helpers/cookies.js
+var decodeCookieValue = (value) => {
+  try {
+    return decodeURIComponent(value);
+  } catch (e) {
+    return value;
+  }
+};
+var cookies_default = platform_default.hasStandardBrowserEnv ? (
+  // Standard browser envs support document.cookie
+  {
+    write(name, value, expires, path, domain, secure, sameSite) {
+      if (typeof document === "undefined") return;
+      const cookie = [`${name}=${encodeURIComponent(value)}`];
+      if (utils_default.isNumber(expires)) {
+        cookie.push(`expires=${new Date(expires).toUTCString()}`);
+      }
+      if (utils_default.isString(path)) {
+        cookie.push(`path=${path}`);
+      }
+      if (utils_default.isString(domain)) {
+        cookie.push(`domain=${domain}`);
+      }
+      if (secure === true) {
+        cookie.push("secure");
+      }
+      if (utils_default.isString(sameSite)) {
+        cookie.push(`SameSite=${sameSite}`);
+      }
+      document.cookie = cookie.join("; ");
+    },
+    read(name) {
+      if (typeof document === "undefined") return null;
+      const cookieString = document.cookie;
+      if (!cookieString) return null;
+      const cookies = cookieString.split(";");
+      for (let i = 0; i < cookies.length; i++) {
+        const cookie = cookies[i].replace(/^\s+/, "");
+        const eq = cookie.indexOf("=");
+        if (eq !== -1 && cookie.slice(0, eq) === name) {
+          return decodeCookieValue(cookie.slice(eq + 1));
+        }
+      }
+      return null;
+    },
+    readAsync(name) {
+      return __async(this, null, function* () {
+        try {
+          const store = typeof window !== "undefined" && window.cookieStore;
+          if (store && utils_default.isFunction(store.get)) {
+            const cookie = yield store.get(name);
+            return cookie ? decodeCookieValue(cookie.value) : null;
+          }
+        } catch (e) {
+        }
+        return this.read(name);
+      });
+    },
+    remove(name) {
+      this.write(name, "", Date.now() - 864e5, "/");
+    }
+  }
+) : (
+  // Non-standard browser env (web workers, react-native) lack needed support.
+  {
+    write() {
+    },
+    read() {
+      return null;
+    },
+    readAsync() {
+      return __async(this, null, function* () {
+        return null;
+      });
+    },
+    remove() {
+    }
+  }
+);
 
 // node_modules/axios/lib/helpers/speedometer.js
 function speedometer(samplesCount, min) {
@@ -31824,7 +32270,8 @@ function throttle(fn, freq) {
     }
   };
   const flush = () => lastArgs && invoke(lastArgs);
-  return [throttled, flush];
+  const flushWith = (...args) => invoke(args);
+  return [throttled, flush, flushWith];
 }
 var throttle_default = throttle;
 
@@ -31833,12 +32280,12 @@ var progressEventReducer = (listener, isDownloadStream, freq = 3) => {
   let bytesNotified = 0;
   const _speedometer = speedometer_default(50, 250);
   return throttle_default((e) => {
-    if (!e || typeof e.loaded !== "number") {
+    if (!e || !utils_default.isNumber(e.loaded)) {
       return;
     }
     const rawLoaded = e.loaded;
     const total = e.lengthComputable ? e.total : void 0;
-    const loaded = total != null ? Math.min(rawLoaded, total) : rawLoaded;
+    const loaded = Math.max(0, total != null ? Math.min(rawLoaded, total) : rawLoaded);
     const progressBytes = Math.max(0, loaded - bytesNotified);
     const rate = _speedometer(progressBytes);
     bytesNotified = Math.max(bytesNotified, loaded);
@@ -31867,73 +32314,13 @@ var progressEventDecorator = (total, throttled) => {
     throttled[1]
   ];
 };
-var asyncDecorator = (fn) => (...args) => utils_default.asap(() => fn(...args));
+var asyncDecorator = (fn, scheduler = utils_default.asap) => (...args) => scheduler(() => fn(...args));
 
 // node_modules/axios/lib/helpers/isURLSameOrigin.js
-var isURLSameOrigin_default = platform_default.hasStandardBrowserEnv ? /* @__PURE__ */ ((origin2, isMSIE) => (url) => {
-  url = new URL(url, platform_default.origin);
-  return origin2.protocol === url.protocol && origin2.host === url.host && (isMSIE || origin2.port === url.port);
-})(
-  new URL(platform_default.origin),
-  platform_default.navigator && /(msie|trident)/i.test(platform_default.navigator.userAgent)
-) : () => true;
-
-// node_modules/axios/lib/helpers/cookies.js
-var cookies_default = platform_default.hasStandardBrowserEnv ? (
-  // Standard browser envs support document.cookie
-  {
-    write(name, value, expires, path, domain, secure, sameSite) {
-      if (typeof document === "undefined") return;
-      const cookie = [`${name}=${encodeURIComponent(value)}`];
-      if (utils_default.isNumber(expires)) {
-        cookie.push(`expires=${new Date(expires).toUTCString()}`);
-      }
-      if (utils_default.isString(path)) {
-        cookie.push(`path=${path}`);
-      }
-      if (utils_default.isString(domain)) {
-        cookie.push(`domain=${domain}`);
-      }
-      if (secure === true) {
-        cookie.push("secure");
-      }
-      if (utils_default.isString(sameSite)) {
-        cookie.push(`SameSite=${sameSite}`);
-      }
-      document.cookie = cookie.join("; ");
-    },
-    read(name) {
-      if (typeof document === "undefined") return null;
-      const cookies = document.cookie.split(";");
-      for (let i = 0; i < cookies.length; i++) {
-        const cookie = cookies[i].replace(/^\s+/, "");
-        const eq = cookie.indexOf("=");
-        if (eq !== -1 && cookie.slice(0, eq) === name) {
-          try {
-            return decodeURIComponent(cookie.slice(eq + 1));
-          } catch (e) {
-            return cookie.slice(eq + 1);
-          }
-        }
-      }
-      return null;
-    },
-    remove(name) {
-      this.write(name, "", Date.now() - 864e5, "/");
-    }
-  }
-) : (
-  // Non-standard browser env (web workers, react-native) lack needed support.
-  {
-    write() {
-    },
-    read() {
-      return null;
-    },
-    remove() {
-    }
-  }
-);
+var isURLSameOrigin_default = platform_default.hasStandardBrowserEnv ? /* @__PURE__ */ ((origin2) => (url) => {
+  url = new URL(url, document.baseURI || platform_default.origin);
+  return origin2.protocol === url.protocol && origin2.host === url.host && origin2.port === url.port;
+})(new URL(platform_default.origin)) : () => true;
 
 // node_modules/axios/lib/helpers/isAbsoluteURL.js
 function isAbsoluteURL(url) {
@@ -31945,29 +32332,52 @@ function isAbsoluteURL(url) {
 
 // node_modules/axios/lib/helpers/combineURLs.js
 function combineURLs(baseURL, relativeURL) {
-  return relativeURL ? baseURL.replace(/\/?\/$/, "") + "/" + relativeURL.replace(/^\/+/, "") : baseURL;
+  if (!relativeURL) {
+    return baseURL;
+  }
+  let end = baseURL.length;
+  while (end > 0 && baseURL.charCodeAt(end - 1) === 47) {
+    end--;
+  }
+  if (end === 0) {
+    return "/" + relativeURL.replace(/^[/\\\t\n\r]+/, "");
+  }
+  return baseURL.slice(0, end) + "/" + relativeURL.replace(/^\/+/, "");
 }
 
 // node_modules/axios/lib/core/buildFullPath.js
 var malformedHttpProtocol = /^https?:(?!\/\/)/i;
-var httpProtocolControlCharacters = /[\t\n\r]/g;
-function stripLeadingC0ControlOrSpace(url) {
-  let i = 0;
-  while (i < url.length && url.charCodeAt(i) <= 32) {
-    i++;
+function redactFragment(fragment) {
+  if (!fragment) {
+    return fragment;
   }
-  return url.slice(i);
+  return fragment.replace(/(^|&)([^=&]*=)?[^&]+/g, (match2, separator, parameterName = "") => {
+    return `${separator}${parameterName}${REDACTED}`;
+  });
 }
-function normalizeURLForProtocolCheck(url) {
-  return stripLeadingC0ControlOrSpace(url).replace(httpProtocolControlCharacters, "");
+function redactSensitiveURLParts(url) {
+  const redactedURL = url.replace(/^(https?:\/{0,2})[^/?#]*@/i, `$1${REDACTED}@`);
+  const fragmentIndex = redactedURL.indexOf("#");
+  const urlWithoutFragment = fragmentIndex === -1 ? redactedURL : redactedURL.slice(0, fragmentIndex);
+  const redactedURLWithoutFragment = urlWithoutFragment.replace(
+    /([?&][^=&#]*=)[^&#]*/g,
+    `$1${REDACTED}`
+  );
+  if (fragmentIndex === -1) {
+    return redactedURLWithoutFragment;
+  }
+  return `${redactedURLWithoutFragment}#${redactFragment(redactedURL.slice(fragmentIndex + 1))}`;
 }
 function assertValidHttpProtocolURL(url, config) {
-  if (typeof url === "string" && malformedHttpProtocol.test(normalizeURLForProtocolCheck(url))) {
-    throw new AxiosError_default(
-      'Invalid URL: missing "//" after protocol',
-      AxiosError_default.ERR_INVALID_URL,
-      config
-    );
+  if (typeof url === "string") {
+    const normalizedURL = normalizeURLForProtocolCheck(url);
+    if (malformedHttpProtocol.test(normalizedURL)) {
+      throw new AxiosError_default(
+        `Invalid URL ${JSON.stringify(redactSensitiveURLParts(normalizedURL))}: missing "//" after protocol`,
+        AxiosError_default.ERR_INVALID_URL,
+        config
+      );
+    }
   }
 }
 function buildFullPath(baseURL, requestedURL, allowAbsoluteUrls, config) {
@@ -31980,115 +32390,210 @@ function buildFullPath(baseURL, requestedURL, allowAbsoluteUrls, config) {
   return requestedURL;
 }
 
+// node_modules/axios/lib/core/assertParamsAcyclic.js
+function assertParamsAcyclic(params) {
+  const pending2 = [{ value: params }];
+  const active = /* @__PURE__ */ new WeakSet();
+  const visited = /* @__PURE__ */ new WeakSet();
+  while (pending2.length) {
+    const { value, done } = pending2.pop();
+    if (!utils_default.isPlainObject(value) && !utils_default.isArray(value)) continue;
+    if (done) {
+      active.delete(value);
+      continue;
+    }
+    if (active.has(value)) {
+      throw new AxiosError_default(
+        "Circular reference detected in params",
+        AxiosError_default.ERR_BAD_OPTION_VALUE
+      );
+    }
+    if (visited.has(value)) continue;
+    visited.add(value);
+    active.add(value);
+    pending2.push({ value, done: true });
+    const keys = Object.keys(value);
+    if (Object.getOwnPropertySymbols && Object.getOwnPropertyDescriptor) {
+      Object.getOwnPropertySymbols(value).forEach((key2) => {
+        const descriptor = Object.getOwnPropertyDescriptor(value, key2);
+        if (descriptor && descriptor.enumerable) keys.push(key2);
+      });
+    }
+    keys.forEach((key2) => {
+      if (key2 === "__proto__" || key2 === "constructor" || key2 === "prototype") {
+        const descriptor = Object.getOwnPropertyDescriptor(value, key2);
+        if (descriptor && utils_default.hasOwnProp(descriptor, "value")) {
+          pending2.push({ value: descriptor.value });
+        }
+      } else {
+        pending2.push({ value: value[key2] });
+      }
+    });
+  }
+}
+
 // node_modules/axios/lib/core/mergeConfig.js
 var headersToObject = (thing) => thing instanceof AxiosHeaders_default ? __spreadValues({}, thing) : thing;
+var ownEnumerableKeys = (thing) => {
+  if (Object.getOwnPropertySymbols && Object.getOwnPropertyDescriptor) {
+    return Object.keys(thing).concat(
+      Object.getOwnPropertySymbols(thing).filter((symbol) => {
+        const descriptor = Object.getOwnPropertyDescriptor(thing, symbol);
+        return descriptor && descriptor.enumerable;
+      })
+    );
+  }
+  return Object.keys(thing);
+};
+function mergeParams(a, b) {
+  const pending2 = [];
+  const copies = /* @__PURE__ */ new WeakMap();
+  const empty = {};
+  function copy(target, source2) {
+    if (!utils_default.isPlainObject(source2)) {
+      return utils_default.isArray(source2) ? source2.slice() : source2;
+    }
+    const base = utils_default.isPlainObject(target) ? target : empty;
+    let bases = copies.get(source2);
+    if (!bases) {
+      bases = /* @__PURE__ */ new WeakMap();
+      copies.set(source2, bases);
+    }
+    if (bases.has(base)) return bases.get(base);
+    const result2 = {};
+    bases.set(base, result2);
+    pending2.push({ base, source: source2, result: result2 });
+    return result2;
+  }
+  const result = utils_default.isUndefined(b) ? copy(void 0, a) : copy(a, b);
+  while (pending2.length) {
+    const { base, source: source2, result: target } = pending2.pop();
+    const baseKeys = new Set(ownEnumerableKeys(base));
+    const sourceKeys = new Set(ownEnumerableKeys(source2));
+    const keys = /* @__PURE__ */ new Set([...baseKeys, ...sourceKeys]);
+    keys.forEach((key2) => {
+      if (key2 === "__proto__" || key2 === "constructor" || key2 === "prototype") return;
+      const hasSource = sourceKeys.has(key2);
+      const value = hasSource ? source2[key2] : void 0;
+      const previous = (!hasSource || utils_default.isPlainObject(value)) && baseKeys.has(key2) ? base[key2] : void 0;
+      target[key2] = hasSource ? copy(previous, value) : copy(void 0, previous);
+    });
+  }
+  assertParamsAcyclic(result);
+  return result;
+}
+function getMergedValue(target, source2, prop2, caseless) {
+  if (utils_default.isPlainObject(target) && utils_default.isPlainObject(source2)) {
+    return utils_default.merge.call({ caseless }, target, source2);
+  } else if (utils_default.isPlainObject(source2)) {
+    return utils_default.merge({}, source2);
+  } else if (utils_default.isArray(source2)) {
+    return source2.slice();
+  }
+  return source2;
+}
+function mergeDeepProperties(a, b, prop2, caseless) {
+  if (!utils_default.isUndefined(b)) {
+    return getMergedValue(a, b, prop2, caseless);
+  } else if (!utils_default.isUndefined(a)) {
+    return getMergedValue(void 0, a, prop2, caseless);
+  }
+}
+function valueFromConfig2(a, b) {
+  if (!utils_default.isUndefined(b)) {
+    return getMergedValue(void 0, b);
+  }
+}
+function defaultToConfig2(a, b) {
+  if (!utils_default.isUndefined(b)) {
+    return getMergedValue(void 0, b);
+  } else if (!utils_default.isUndefined(a)) {
+    return getMergedValue(void 0, a);
+  }
+}
+function getMergedTransitionalOption(config1, config2, prop2) {
+  const transitional2 = utils_default.hasOwnProp(config2, "transitional") ? config2.transitional : void 0;
+  if (!utils_default.isUndefined(transitional2)) {
+    if (utils_default.isPlainObject(transitional2)) {
+      if (utils_default.hasOwnProp(transitional2, prop2)) {
+        return transitional2[prop2];
+      }
+    } else {
+      return void 0;
+    }
+  }
+  const transitional1 = utils_default.hasOwnProp(config1, "transitional") ? config1.transitional : void 0;
+  if (utils_default.isPlainObject(transitional1) && utils_default.hasOwnProp(transitional1, prop2)) {
+    return transitional1[prop2];
+  }
+  return void 0;
+}
+function mergeDirectKeys(a, b, prop2, config1, config2) {
+  if (utils_default.hasOwnProp(config2, prop2)) {
+    return getMergedValue(a, b);
+  } else if (utils_default.hasOwnProp(config1, prop2)) {
+    return getMergedValue(void 0, a);
+  }
+}
+function mergeHeaders(a, b, prop2) {
+  return mergeDeepProperties(headersToObject(a), headersToObject(b), prop2, true);
+}
+var hasOwnPropertyDescriptor = Object.freeze({
+  __proto__: null,
+  value: Object.prototype.hasOwnProperty,
+  enumerable: false,
+  writable: true,
+  configurable: true
+});
+var mergeMap = {
+  url: valueFromConfig2,
+  method: valueFromConfig2,
+  data: valueFromConfig2,
+  baseURL: defaultToConfig2,
+  transformRequest: defaultToConfig2,
+  transformResponse: defaultToConfig2,
+  params: mergeParams,
+  paramsSerializer: defaultToConfig2,
+  timeout: defaultToConfig2,
+  timeoutErrorMessage: defaultToConfig2,
+  withCredentials: defaultToConfig2,
+  withXSRFToken: defaultToConfig2,
+  adapter: defaultToConfig2,
+  responseType: defaultToConfig2,
+  xsrfCookieName: defaultToConfig2,
+  xsrfHeaderName: defaultToConfig2,
+  onUploadProgress: defaultToConfig2,
+  onDownloadProgress: defaultToConfig2,
+  decompress: defaultToConfig2,
+  maxContentLength: defaultToConfig2,
+  maxBodyLength: defaultToConfig2,
+  beforeRedirect: defaultToConfig2,
+  transport: defaultToConfig2,
+  httpAgent: defaultToConfig2,
+  httpsAgent: defaultToConfig2,
+  cancelToken: defaultToConfig2,
+  socketPath: defaultToConfig2,
+  allowedSocketPaths: defaultToConfig2,
+  responseEncoding: defaultToConfig2,
+  validateStatus: mergeDirectKeys,
+  headers: mergeHeaders
+};
 function mergeConfig(config1, config2) {
   config1 = config1 || {};
   config2 = config2 || {};
   const config = /* @__PURE__ */ Object.create(null);
-  Object.defineProperty(config, "hasOwnProperty", {
-    // Null-proto descriptor so a polluted Object.prototype.get cannot turn
-    // this data descriptor into an accessor descriptor on the way in.
-    __proto__: null,
-    value: Object.prototype.hasOwnProperty,
-    enumerable: false,
-    writable: true,
-    configurable: true
-  });
-  function getMergedValue(target, source2, prop2, caseless) {
-    if (utils_default.isPlainObject(target) && utils_default.isPlainObject(source2)) {
-      return utils_default.merge.call({ caseless }, target, source2);
-    } else if (utils_default.isPlainObject(source2)) {
-      return utils_default.merge({}, source2);
-    } else if (utils_default.isArray(source2)) {
-      return source2.slice();
-    }
-    return source2;
-  }
-  function mergeDeepProperties(a, b, prop2, caseless) {
-    if (!utils_default.isUndefined(b)) {
-      return getMergedValue(a, b, prop2, caseless);
-    } else if (!utils_default.isUndefined(a)) {
-      return getMergedValue(void 0, a, prop2, caseless);
-    }
-  }
-  function valueFromConfig2(a, b) {
-    if (!utils_default.isUndefined(b)) {
-      return getMergedValue(void 0, b);
-    }
-  }
-  function defaultToConfig2(a, b) {
-    if (!utils_default.isUndefined(b)) {
-      return getMergedValue(void 0, b);
-    } else if (!utils_default.isUndefined(a)) {
-      return getMergedValue(void 0, a);
-    }
-  }
-  function getMergedTransitionalOption(prop2) {
-    const transitional2 = utils_default.hasOwnProp(config2, "transitional") ? config2.transitional : void 0;
-    if (!utils_default.isUndefined(transitional2)) {
-      if (utils_default.isPlainObject(transitional2)) {
-        if (utils_default.hasOwnProp(transitional2, prop2)) {
-          return transitional2[prop2];
-        }
-      } else {
-        return void 0;
-      }
-    }
-    const transitional1 = utils_default.hasOwnProp(config1, "transitional") ? config1.transitional : void 0;
-    if (utils_default.isPlainObject(transitional1) && utils_default.hasOwnProp(transitional1, prop2)) {
-      return transitional1[prop2];
-    }
-    return void 0;
-  }
-  function mergeDirectKeys(a, b, prop2) {
-    if (utils_default.hasOwnProp(config2, prop2)) {
-      return getMergedValue(a, b);
-    } else if (utils_default.hasOwnProp(config1, prop2)) {
-      return getMergedValue(void 0, a);
-    }
-  }
-  const mergeMap = {
-    url: valueFromConfig2,
-    method: valueFromConfig2,
-    data: valueFromConfig2,
-    baseURL: defaultToConfig2,
-    transformRequest: defaultToConfig2,
-    transformResponse: defaultToConfig2,
-    paramsSerializer: defaultToConfig2,
-    timeout: defaultToConfig2,
-    timeoutMessage: defaultToConfig2,
-    withCredentials: defaultToConfig2,
-    withXSRFToken: defaultToConfig2,
-    adapter: defaultToConfig2,
-    responseType: defaultToConfig2,
-    xsrfCookieName: defaultToConfig2,
-    xsrfHeaderName: defaultToConfig2,
-    onUploadProgress: defaultToConfig2,
-    onDownloadProgress: defaultToConfig2,
-    decompress: defaultToConfig2,
-    maxContentLength: defaultToConfig2,
-    maxBodyLength: defaultToConfig2,
-    beforeRedirect: defaultToConfig2,
-    transport: defaultToConfig2,
-    httpAgent: defaultToConfig2,
-    httpsAgent: defaultToConfig2,
-    cancelToken: defaultToConfig2,
-    socketPath: defaultToConfig2,
-    allowedSocketPaths: defaultToConfig2,
-    responseEncoding: defaultToConfig2,
-    validateStatus: mergeDirectKeys,
-    headers: (a, b, prop2) => mergeDeepProperties(headersToObject(a), headersToObject(b), prop2, true)
-  };
-  utils_default.forEach(Object.keys(__spreadValues(__spreadValues({}, config1), config2)), function computeConfigValue(prop2) {
-    if (prop2 === "__proto__" || prop2 === "constructor" || prop2 === "prototype") return;
+  Object.defineProperty(config, "hasOwnProperty", hasOwnPropertyDescriptor);
+  const keys = ownEnumerableKeys(__spreadValues(__spreadValues({}, config1), config2));
+  for (let i = 0, len = keys.length; i < len; i++) {
+    const prop2 = keys[i];
+    if (prop2 === "__proto__" || prop2 === "constructor" || prop2 === "prototype") continue;
     const merge3 = utils_default.hasOwnProp(mergeMap, prop2) ? mergeMap[prop2] : mergeDeepProperties;
     const a = utils_default.hasOwnProp(config1, prop2) ? config1[prop2] : void 0;
     const b = utils_default.hasOwnProp(config2, prop2) ? config2[prop2] : void 0;
-    const configValue = merge3(a, b, prop2);
+    const configValue = merge3 === mergeDirectKeys ? merge3(a, b, prop2, config1, config2) : merge3(a, b, prop2);
     utils_default.isUndefined(configValue) && merge3 !== mergeDirectKeys || (config[prop2] = configValue);
-  });
-  if (utils_default.hasOwnProp(config2, "validateStatus") && utils_default.isUndefined(config2.validateStatus) && getMergedTransitionalOption("validateStatusUndefinedResolves") === false) {
+  }
+  if (utils_default.hasOwnProp(config2, "validateStatus") && utils_default.isUndefined(config2.validateStatus) && getMergedTransitionalOption(config1, config2, "validateStatusUndefinedResolves") === false) {
     if (utils_default.hasOwnProp(config1, "validateStatus")) {
       config.validateStatus = getMergedValue(void 0, config1.validateStatus);
     } else {
@@ -32098,7 +32603,7 @@ function mergeConfig(config1, config2) {
   return config;
 }
 
-// node_modules/axios/lib/helpers/resolveConfig.js
+// node_modules/axios/lib/core/setFormDataHeaders.js
 var FORM_DATA_CONTENT_HEADERS = ["content-type", "content-length"];
 function setFormDataHeaders(headers, formHeaders, policy2) {
   if (policy2 !== "content-only") {
@@ -32111,11 +32616,14 @@ function setFormDataHeaders(headers, formHeaders, policy2) {
     }
   });
 }
+
+// node_modules/axios/lib/helpers/resolveConfig.js
 var encodeUTF8 = (str) => encodeURIComponent(str).replace(
   /%([0-9A-F]{2})/gi,
   (_, hex) => String.fromCharCode(parseInt(hex, 16))
 );
-function resolveConfig(config) {
+var readCookie = (name) => cookies_default.read(name);
+function resolveConfig(config, readXsrfCookie = readCookie) {
   const newConfig = mergeConfig({}, config);
   const own2 = (key2) => utils_default.hasOwnProp(newConfig, key2) ? newConfig[key2] : void 0;
   const data = own2("data");
@@ -32136,20 +32644,26 @@ function resolveConfig(config) {
   if (auth2) {
     const username = utils_default.getSafeProp(auth2, "username") || "";
     const password = utils_default.getSafeProp(auth2, "password") || "";
+    const transitional2 = own2("transitional");
+    const encodeUsername = transitional2 && utils_default.hasOwnProp(transitional2, "encodeBasicAuthUsername") && transitional2.encodeBasicAuthUsername === true;
     try {
       headers.set(
         "Authorization",
-        "Basic " + btoa(username + ":" + (password ? encodeUTF8(password) : ""))
+        // Preserve legacy username bytes unless the caller opts in to UTF-8.
+        "Basic " + btoa(
+          (encodeUsername ? encodeUTF8(username) : username) + ":" + (password ? encodeUTF8(password) : "")
+        )
       );
     } catch (e) {
       throw AxiosError_default.from(e, AxiosError_default.ERR_BAD_OPTION_VALUE, config);
     }
   }
   if (utils_default.isFormData(data)) {
+    const getHeaders = utils_default.getSafeProp(data, "getHeaders");
     if (platform_default.hasStandardBrowserEnv || platform_default.hasStandardBrowserWebWorkerEnv || utils_default.isReactNative(data)) {
       headers.setContentType(void 0);
-    } else if (utils_default.isFunction(data.getHeaders)) {
-      setFormDataHeaders(headers, data.getHeaders(), own2("formDataHeaderPolicy"));
+    } else if (utils_default.isFunction(getHeaders)) {
+      setFormDataHeaders(headers, getHeaders.call(data), own2("formDataHeaderPolicy"));
     }
   }
   if (platform_default.hasStandardBrowserEnv) {
@@ -32158,7 +32672,7 @@ function resolveConfig(config) {
     }
     const shouldSendXSRF = withXSRFToken === true || withXSRFToken == null && isURLSameOrigin_default(newConfig.url);
     if (shouldSendXSRF) {
-      const xsrfValue = xsrfHeaderName && xsrfCookieName && cookies_default.read(xsrfCookieName);
+      const xsrfValue = xsrfHeaderName && xsrfCookieName && readXsrfCookie(xsrfCookieName);
       if (xsrfValue) {
         headers.set(xsrfHeaderName, xsrfValue);
       }
@@ -32172,23 +32686,77 @@ var resolveConfig_default = resolveConfig;
 var isXHRAdapterSupported = typeof XMLHttpRequest !== "undefined";
 var xhr_default = isXHRAdapterSupported && function(config) {
   return new Promise(function dispatchXhrRequest(resolve, reject) {
-    const _config = resolveConfig_default(config);
+    let useAsyncXsrf;
+    try {
+      const store = platform_default.hasStandardBrowserEnv && typeof window !== "undefined" && window.cookieStore;
+      useAsyncXsrf = store && utils_default.isFunction(store.get);
+    } catch (e) {
+    }
+    let xsrfCookieName;
+    const _config = resolveConfig_default(
+      config,
+      useAsyncXsrf ? (name) => {
+        xsrfCookieName = name;
+        return null;
+      } : void 0
+    );
     let requestData = _config.data;
     const requestHeaders = AxiosHeaders_default.from(_config.headers).normalize();
     let { responseType, onUploadProgress, onDownloadProgress } = _config;
     let onCanceled;
+    let timeoutId;
     let uploadThrottled, downloadThrottled;
-    let flushUpload, flushDownload;
+    let flushUpload, flushDownload, flushDownloadWithEvent;
     function done() {
-      flushUpload && flushUpload();
-      flushDownload && flushDownload();
+      clearTimeout(timeoutId);
+      try {
+        flushUpload && flushUpload();
+      } catch (err) {
+        setTimeout(() => {
+          throw err;
+        });
+      }
+      try {
+        flushDownload && flushDownload();
+      } catch (err) {
+        setTimeout(() => {
+          throw err;
+        });
+      }
+      if (request2) {
+        downloadThrottled && request2.removeEventListener("progress", downloadThrottled);
+        if (request2.upload) {
+          uploadThrottled && request2.upload.removeEventListener("progress", uploadThrottled);
+          flushUpload && request2.upload.removeEventListener("loadend", flushUpload);
+        }
+      }
       _config.cancelToken && _config.cancelToken.unsubscribe(onCanceled);
       _config.signal && _config.signal.removeEventListener("abort", onCanceled);
     }
     let request2 = new XMLHttpRequest();
     request2.open(_config.method.toUpperCase(), _config.url, true);
     request2.timeout = _config.timeout;
-    function onloadend() {
+    function onloadend(event2) {
+      if (!request2) {
+        return;
+      }
+      if (request2.status === 0 && (parseProtocol(normalizeURLForProtocolCheck(_config.url)) || parseProtocol(platform_default.origin)) !== "file" && !(request2.responseURL && request2.responseURL.startsWith("file:"))) {
+        reject(new AxiosError_default("Request aborted", AxiosError_default.ECONNABORTED, config, request2));
+        done();
+        request2 = null;
+        return;
+      }
+      try {
+        if (event2) {
+          flushDownloadWithEvent && flushDownloadWithEvent(event2);
+        } else {
+          flushDownload && flushDownload();
+        }
+      } catch (err) {
+        setTimeout(() => {
+          throw err;
+        });
+      }
       if (!request2) {
         return;
       }
@@ -32247,6 +32815,7 @@ var xhr_default = isXHRAdapterSupported && function(config) {
       request2 = null;
     };
     request2.ontimeout = function handleTimeout() {
+      if (!request2) return;
       let timeoutErrorMessage = _config.timeout ? "timeout of " + _config.timeout + "ms exceeded" : "timeout exceeded";
       const transitional2 = _config.transitional || transitional_default;
       if (_config.timeoutErrorMessage) {
@@ -32264,11 +32833,6 @@ var xhr_default = isXHRAdapterSupported && function(config) {
       request2 = null;
     };
     requestData === void 0 && requestHeaders.setContentType(null);
-    if ("setRequestHeader" in request2) {
-      utils_default.forEach(toByteStringHeaderObject(requestHeaders), function setRequestHeader(val, key2) {
-        request2.setRequestHeader(key2, val);
-      });
-    }
     if (!utils_default.isUndefined(_config.withCredentials)) {
       request2.withCredentials = !!_config.withCredentials;
     }
@@ -32276,7 +32840,10 @@ var xhr_default = isXHRAdapterSupported && function(config) {
       request2.responseType = _config.responseType;
     }
     if (onDownloadProgress) {
-      [downloadThrottled, flushDownload] = progressEventReducer(onDownloadProgress, true);
+      [downloadThrottled, flushDownload, flushDownloadWithEvent] = progressEventReducer(
+        onDownloadProgress,
+        true
+      );
       request2.addEventListener("progress", downloadThrottled);
     }
     if (onUploadProgress && request2.upload) {
@@ -32290,15 +32857,18 @@ var xhr_default = isXHRAdapterSupported && function(config) {
           return;
         }
         reject(!cancel || cancel.type ? new CanceledError_default(null, config, request2) : cancel);
-        request2.abort();
+        const xhr = request2;
         done();
         request2 = null;
+        xhr.abort();
       };
       _config.cancelToken && _config.cancelToken.subscribe(onCanceled);
+      if (!request2) return;
       if (_config.signal) {
         _config.signal.aborted ? onCanceled() : _config.signal.addEventListener("abort", onCanceled);
       }
     }
+    if (!request2) return;
     const protocol = parseProtocol(_config.url);
     if (protocol && !platform_default.protocols.includes(protocol)) {
       reject(
@@ -32311,7 +32881,58 @@ var xhr_default = isXHRAdapterSupported && function(config) {
       done();
       return;
     }
-    request2.send(requestData || null);
+    const sendRequest = () => {
+      if (!request2) return;
+      if ("setRequestHeader" in request2) {
+        utils_default.forEach(
+          toByteStringHeaderObject(requestHeaders),
+          function setRequestHeader(val, key2) {
+            request2.setRequestHeader(key2, val);
+          }
+        );
+      }
+      request2.send(requestData || null);
+    };
+    if (xsrfCookieName) {
+      const now2 = typeof performance !== "undefined" && utils_default.isFunction(performance.now) ? () => performance.now() : Date.now;
+      const deadline = request2.timeout > 0 ? now2() + Number(request2.timeout) : void 0;
+      const abortOnTimeout = () => {
+        if (!request2) return;
+        const xhr = request2;
+        xhr.ontimeout();
+        xhr.abort();
+      };
+      if (deadline !== void 0) {
+        const scheduleTimeout = () => {
+          const remaining = deadline - now2();
+          if (remaining > 0) {
+            timeoutId = setTimeout(scheduleTimeout, Math.min(remaining, 2147483647));
+          } else {
+            abortOnTimeout();
+          }
+        };
+        scheduleTimeout();
+      }
+      cookies_default.readAsync(xsrfCookieName).then((value) => {
+        if (!request2) return;
+        if (deadline !== void 0 && now2() >= deadline) {
+          abortOnTimeout();
+          return;
+        }
+        if (value) {
+          const headerName = utils_default.hasOwnProp(_config, "xsrfHeaderName") && _config.xsrfHeaderName;
+          requestHeaders.set(headerName, value);
+        }
+        sendRequest();
+      }).catch((error) => {
+        if (!request2) return;
+        reject(AxiosError_default.from(error, null, config, request2));
+        done();
+        request2 = null;
+      });
+    } else {
+      sendRequest();
+    }
   });
 };
 
@@ -32344,11 +32965,21 @@ var composeSignals = (signals, timeout) => {
     timer && clearTimeout(timer);
     timer = null;
     signals.forEach((signal2) => {
-      signal2.unsubscribe ? signal2.unsubscribe(onabort) : signal2.removeEventListener("abort", onabort);
+      const unsubscribeSignal = utils_default.getSafeProp(signal2, "unsubscribe");
+      utils_default.isFunction(unsubscribeSignal) ? unsubscribeSignal.call(signal2, onabort) : signal2.removeEventListener("abort", onabort);
     });
     signals = null;
   };
-  signals.forEach((signal2) => signal2.addEventListener("abort", onabort, { once: true }));
+  signals.forEach((signal2) => {
+    if (aborted2) {
+      return;
+    }
+    if (signal2.aborted) {
+      onabort.call(signal2);
+      return;
+    }
+    signal2.addEventListener("abort", onabort, { once: true });
+  });
   const { signal } = controller;
   signal.unsubscribe = () => utils_default.asap(unsubscribe);
   return signal;
@@ -32437,6 +33068,8 @@ var trackStream = (stream, chunkSize, onProgress, onFinish) => {
             }
             controller.enqueue(new Uint8Array(value));
           } catch (err) {
+            iterator2.return().catch(() => {
+            });
             _onFinish(err);
             throw err;
           }
@@ -32453,55 +33086,177 @@ var trackStream = (stream, chunkSize, onProgress, onFinish) => {
   );
 };
 
+// node_modules/axios/lib/helpers/formDataToBlob.js
+var CRLF = "\r\n";
+var normalizeLines = (value) => String(value).replace(/\r\n|\r|\n/g, CRLF);
+var escapeName = (value) => String(value).replace(
+  /[\r\n"]/g,
+  (char) => char === "\r" ? "%0D" : char === "\n" ? "%0A" : "%22"
+);
+var stringBytes = (value, normalize) => {
+  let length = 0;
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i);
+    if (normalize && (code === 13 || code === 10)) {
+      if (code === 13 && value.charCodeAt(i + 1) === 10) i++;
+      length += 2;
+    } else if (code < 128) {
+      length++;
+    } else if (code < 2048) {
+      length += 2;
+    } else if (code >= 55296 && code <= 56319 && value.charCodeAt(i + 1) >= 56320 && value.charCodeAt(i + 1) <= 57343) {
+      length += 4;
+      i++;
+    } else {
+      length += 3;
+    }
+  }
+  return length;
+};
+var FormDataError = class extends TypeError {
+  constructor(message, reason) {
+    super(message);
+    this.name = "FormDataError";
+    this.reason = reason;
+  }
+};
+function formDataToBlob(form, Blob2, limit, limitError, boundary2) {
+  if (!utils_default.isFunction(Blob2)) {
+    throw new FormDataError("Blob is not supported", "blob");
+  }
+  if (!utils_default.isString(boundary2) || !/^[A-Za-z0-9'()+_,./:=? -]{1,70}$/.test(boundary2) || / $/.test(boundary2)) {
+    throw new FormDataError("Invalid multipart boundary", "boundary");
+  }
+  const footer = "--" + boundary2 + "--" + CRLF;
+  let length = footer.length;
+  const parts = [];
+  const checkLength = (extra) => {
+    if (length + extra > limit) throw limitError();
+  };
+  checkLength(0);
+  for (const [name, value] of form) {
+    const isString3 = utils_default.isString(value);
+    const valueLength = isString3 ? stringBytes(value, true) : value.size;
+    if (!Number.isFinite(valueLength) || valueLength < 0) {
+      throw new FormDataError("Unsupported FormData part size", "part");
+    }
+    checkLength(
+      valueLength + stringBytes(name, true) + (!isString3 && value.name ? stringBytes(value.name, false) : 0) + (!isString3 && value.type ? stringBytes(value.type, false) : 0)
+    );
+    let header = "--" + boundary2 + CRLF + 'Content-Disposition: form-data; name="' + escapeName(normalizeLines(name)) + '"';
+    if (!isString3) {
+      header += '; filename="' + escapeName(utils_default.isString(value.name) ? value.name : "blob") + '"' + CRLF + "Content-Type: " + String(value.type || "application/octet-stream").replace(/[\r\n]/g, "");
+    }
+    header += CRLF + CRLF;
+    const partLength = stringBytes(header, false) + valueLength + CRLF.length;
+    checkLength(partLength);
+    length += partLength;
+    parts.push({ header, value, isString: isString3 });
+  }
+  const blobParts = [];
+  for (const part of parts) {
+    blobParts.push(part.header, part.isString ? normalizeLines(part.value) : part.value, CRLF);
+  }
+  blobParts.push(footer);
+  return new Blob2(blobParts, { type: "multipart/form-data; boundary=" + boundary2 });
+}
+
+// node_modules/axios/lib/core/createMultipartBody.js
+function createMultipartBody(form, Blob2, limit, limitError, boundary2) {
+  if (!utils_default.isFunction(Blob2)) {
+    throw new AxiosError_default("Blob is not supported", AxiosError_default.ERR_NOT_SUPPORT);
+  }
+  if (boundary2 === void 0) {
+    if (utils_default.isFunction(platform_default.generateString)) {
+      boundary2 = "axios-" + platform_default.generateString(36, "0123456789abcdef");
+    } else {
+      const crypto2 = utils_default.global.crypto;
+      if (!crypto2 || !utils_default.isFunction(crypto2.getRandomValues)) {
+        throw new AxiosError_default("Random byte generation is not supported", AxiosError_default.ERR_NOT_SUPPORT);
+      }
+      const random = new Uint8Array(18);
+      crypto2.getRandomValues(random);
+      boundary2 = "axios-" + Array.from(random, (value) => ("0" + value.toString(16)).slice(-2)).join("");
+    }
+  }
+  try {
+    return formDataToBlob(form, Blob2, limit, limitError, boundary2);
+  } catch (error) {
+    if (error instanceof FormDataError) {
+      const code = error.reason === "boundary" ? AxiosError_default.ERR_BAD_OPTION_VALUE : AxiosError_default.ERR_BAD_REQUEST;
+      throw new AxiosError_default(error.message, code);
+    }
+    throw error;
+  }
+}
+
 // node_modules/axios/lib/helpers/estimateDataURLDecodedBytes.js
 var isHexDigit = (charCode) => charCode >= 48 && charCode <= 57 || charCode >= 65 && charCode <= 70 || charCode >= 97 && charCode <= 102;
 var isPercentEncodedByte = (str, i, len) => i + 2 < len && isHexDigit(str.charCodeAt(i + 1)) && isHexDigit(str.charCodeAt(i + 2));
-function estimateDataURLDecodedBytes(url) {
+var hexValue = (charCode) => charCode <= 57 ? charCode - 48 : (charCode & 223) - 55;
+var isBase64Char = (charCode) => charCode >= 65 && charCode <= 90 || // A-Z
+charCode >= 97 && charCode <= 122 || // a-z
+charCode >= 48 && charCode <= 57 || // 0-9
+charCode === 43 || // +
+charCode === 47 || // /
+charCode === 45 || // - (base64url)
+charCode === 95;
+var isBase64Whitespace = (charCode) => charCode === 9 || charCode === 10 || charCode === 12 || charCode === 13 || charCode === 32;
+var base64Bytes = (significant) => {
+  const groups = Math.floor(significant / 4);
+  const remainder = significant % 4;
+  return groups * 3 + (remainder === 2 ? 1 : remainder === 3 ? 2 : 0);
+};
+var estimateBase64BufferAllocation = (body) => {
+  const len = body.length;
+  let padding = 0;
+  if (len > 0 && body.charCodeAt(len - 1) === 61) {
+    padding++;
+    if (len > 1 && body.charCodeAt(len - 2) === 61) {
+      padding++;
+    }
+  }
+  return Math.floor((len - padding) * 3 / 4);
+};
+var estimatePercentDecodedBase64Bytes = (body) => {
+  const len = body.length;
+  let significant = 0;
+  let padding = 0;
+  let invalid = false;
+  for (let i = 0; i < len; i++) {
+    let code = body.charCodeAt(i);
+    if (code === 37 && isPercentEncodedByte(body, i, len)) {
+      code = hexValue(body.charCodeAt(i + 1)) * 16 + hexValue(body.charCodeAt(i + 2));
+      i += 2;
+    }
+    if (isBase64Whitespace(code)) {
+      continue;
+    }
+    if (code === 61) {
+      padding++;
+      continue;
+    }
+    if (!isBase64Char(code) || padding > 0) {
+      invalid = true;
+      continue;
+    }
+    significant++;
+  }
+  if (invalid || padding > 2 || padding > 0 && (significant + padding) % 4 !== 0 || significant % 4 === 1) {
+    return estimateBase64BufferAllocation(body);
+  }
+  return base64Bytes(significant);
+};
+var estimateDataURLBytes = (url, estimateBase64, base64Pattern) => {
   if (!url || typeof url !== "string") return 0;
-  if (!url.startsWith("data:")) return 0;
+  if (!/^data:/i.test(url)) return 0;
   const comma = url.indexOf(",");
   if (comma < 0) return 0;
   const meta = url.slice(5, comma);
   const body = url.slice(comma + 1);
-  const isBase64 = /;base64/i.test(meta);
+  const isBase64 = base64Pattern.test(meta);
   if (isBase64) {
-    let effectiveLen = body.length;
-    const len = body.length;
-    for (let i = 0; i < len; i++) {
-      if (body.charCodeAt(i) === 37 && i + 2 < len) {
-        const a = body.charCodeAt(i + 1);
-        const b = body.charCodeAt(i + 2);
-        const isHex = isHexDigit(a) && isHexDigit(b);
-        if (isHex) {
-          effectiveLen -= 2;
-          i += 2;
-        }
-      }
-    }
-    let pad = 0;
-    let idx = len - 1;
-    const tailIsPct3D = (j) => j >= 2 && body.charCodeAt(j - 2) === 37 && // '%'
-    body.charCodeAt(j - 1) === 51 && // '3'
-    (body.charCodeAt(j) === 68 || body.charCodeAt(j) === 100);
-    if (idx >= 0) {
-      if (body.charCodeAt(idx) === 61) {
-        pad++;
-        idx--;
-      } else if (tailIsPct3D(idx)) {
-        pad++;
-        idx -= 3;
-      }
-    }
-    if (pad === 1 && idx >= 0) {
-      if (body.charCodeAt(idx) === 61) {
-        pad++;
-      } else if (tailIsPct3D(idx)) {
-        pad++;
-      }
-    }
-    const groups = Math.floor(effectiveLen / 4);
-    const bytes2 = groups * 3 - (pad || 0);
-    return bytes2 > 0 ? bytes2 : 0;
+    return estimateBase64(body);
   }
   let bytes = 0;
   for (let i = 0, len = body.length; i < len; i++) {
@@ -32526,13 +33281,32 @@ function estimateDataURLDecodedBytes(url) {
     }
   }
   return bytes;
+};
+function estimateDataURLDecodedBytes(url) {
+  const fragmentIndex = typeof url === "string" ? url.indexOf("#") : -1;
+  return estimateDataURLBytes(
+    fragmentIndex === -1 ? url : url.slice(0, fragmentIndex),
+    estimatePercentDecodedBase64Bytes,
+    /; *base64[\t\n\f\r ]*$/i
+  );
 }
 
 // node_modules/axios/lib/env/data.js
-var VERSION6 = "1.18.1";
+var VERSION6 = "1.22.0";
 
 // node_modules/axios/lib/adapters/fetch.js
 var DEFAULT_CHUNK_SIZE = 64 * 1024;
+var DEFAULT_REQUEST_OPTIONS = {
+  cache: "default",
+  redirect: "follow",
+  referrer: "about:client",
+  referrerPolicy: "",
+  mode: "cors",
+  integrity: "",
+  keepalive: false,
+  priority: "auto",
+  window: null
+};
 var { isFunction: isFunction2 } = utils_default;
 var encodeUTF82 = (str) => encodeURIComponent(str).replace(
   /%([0-9A-F]{2})/gi,
@@ -32555,6 +33329,29 @@ var test = (fn, ...args) => {
     return false;
   }
 };
+var ignoreRejection = (result) => {
+  try {
+    if (result !== null && (typeof result === "object" || typeof result === "function")) {
+      const then = result.then;
+      if (isFunction2(then)) {
+        then.call(result, void 0, utils_default.noop);
+      }
+    }
+  } catch (e) {
+  }
+};
+var cancelProbeBody = (body) => {
+  if (body == null) {
+    return;
+  }
+  try {
+    const cancel = body.cancel;
+    if (isFunction2(cancel)) {
+      ignoreRejection(cancel.call(body));
+    }
+  } catch (e) {
+  }
+};
 var maybeWithAuthCredentials = (url) => {
   const protocolIndex = url.indexOf("://");
   let urlToCheck = url;
@@ -32572,11 +33369,13 @@ var factory = (env) => {
     },
     {
       Request: globalObject.Request,
-      Response: globalObject.Response
+      Response: globalObject.Response,
+      Blob: globalObject.Blob
     },
     env
   );
-  const { fetch: envFetch, Request, Response } = env;
+  const envFetch = utils_default.hasOwnProp(env, "fetch") ? env.fetch : void 0;
+  const { Request, Response, Blob: Blob2 } = env;
   const isFetchSupported = envFetch ? isFunction2(envFetch) : typeof fetch === "function";
   const isRequestSupported = isFunction2(Request);
   const isResponseSupported = isFunction2(Response);
@@ -32599,11 +33398,25 @@ var factory = (env) => {
     });
     const hasContentType = request2.headers.has("Content-Type");
     if (request2.body != null) {
-      request2.body.cancel();
+      ignoreRejection(request2.body.cancel());
     }
     return duplexAccessed && !hasContentType;
   });
-  const supportsResponseStream = isResponseSupported && isReadableStreamSupported && test(() => utils_default.isReadableStream(new Response("").body));
+  const supportsResponseStream = isResponseSupported && isReadableStreamSupported && test(() => {
+    const probeBody = new Response("").body;
+    try {
+      return utils_default.isReadableStream(probeBody);
+    } finally {
+      cancelProbeBody(probeBody);
+    }
+  });
+  const requestDefaults = Object.assign(/* @__PURE__ */ Object.create(null), DEFAULT_REQUEST_OPTIONS);
+  if (isRequestSupported && !test(() => new Request(platform_default.origin, requestDefaults))) {
+    delete requestDefaults.cache;
+    if (!test(() => new Request(platform_default.origin, requestDefaults))) {
+      requestDefaults.cache = DEFAULT_REQUEST_OPTIONS.cache;
+    }
+  }
   const resolvers = {
     stream: supportsResponseStream && ((res) => res.body)
   };
@@ -32628,13 +33441,6 @@ var factory = (env) => {
     }
     if (utils_default.isBlob(body)) {
       return body.size;
-    }
-    if (utils_default.isSpecCompliantForm(body)) {
-      const _request = new Request(platform_default.origin, {
-        method: "POST",
-        body
-      });
-      return (yield _request.arrayBuffer()).byteLength;
     }
     if (utils_default.isArrayBufferView(body) || utils_default.isArrayBuffer(body)) {
       return body.byteLength;
@@ -32665,7 +33471,8 @@ var factory = (env) => {
       withCredentials = "same-origin",
       fetchOptions,
       maxContentLength,
-      maxBodyLength
+      maxBodyLength,
+      maxRedirects
     } = resolveConfig_default(config);
     const hasMaxContentLength = utils_default.isNumber(maxContentLength) && maxContentLength > -1;
     const hasMaxBodyLength = utils_default.isNumber(maxBodyLength) && maxBodyLength > -1;
@@ -32682,6 +33489,7 @@ var factory = (env) => {
     });
     let requestContentLength;
     let pendingBodyError = null;
+    let pendingResponseError = null;
     const maxBodyLengthError = () => new AxiosError_default(
       "Request body larger than maxBodyLength limit",
       AxiosError_default.ERR_BAD_REQUEST,
@@ -32699,8 +33507,9 @@ var factory = (env) => {
           password
         };
       }
+      let parsedURL;
       if (maybeWithAuthCredentials(url)) {
-        const parsedURL = new URL(url, platform_default.origin);
+        parsedURL = new URL(url, platform_default.origin);
         if (!auth2 && (parsedURL.username || parsedURL.password)) {
           const urlUsername = decodeURIComponentSafe(parsedURL.username);
           const urlPassword = decodeURIComponentSafe(parsedURL.password);
@@ -32722,8 +33531,8 @@ var factory = (env) => {
           "Basic " + btoa(encodeUTF82((auth2.username || "") + ":" + (auth2.password || "")))
         );
       }
-      if (hasMaxContentLength && typeof url === "string" && url.startsWith("data:")) {
-        const estimated = estimateDataURLDecodedBytes(url);
+      if (hasMaxContentLength && parsedURL && parsedURL.protocol === "data:") {
+        const estimated = estimateDataURLDecodedBytes(parsedURL.href);
         if (estimated > maxContentLength) {
           throw new AxiosError_default(
             "maxContentLength size of " + maxContentLength + " exceeded",
@@ -32732,6 +33541,23 @@ var factory = (env) => {
             request2
           );
         }
+      }
+      const formContentType = utils_default.isSpecCompliantForm(data) && AxiosHeaders_default.from(own2("headers")).getContentType();
+      let formBoundary;
+      if (utils_default.isString(formContentType) && /^multipart\/form-data(?:\s*;|$)/i.test(formContentType.trim())) {
+        const parameters = AxiosHeaders_default.parseParameters(formContentType);
+        if (utils_default.hasOwnProp(parameters, "boundary")) formBoundary = parameters.boundary;
+      }
+      if (utils_default.isSpecCompliantForm(data) && method !== "get" && method !== "head" && (hasMaxBodyLength || onUploadProgress && supportsRequestStream || formBoundary !== void 0)) {
+        data = createMultipartBody(
+          data,
+          Blob2,
+          hasMaxBodyLength ? maxBodyLength : Infinity,
+          maxBodyLengthError,
+          formBoundary
+        );
+        headers.setContentType(formBoundary === void 0 ? data.type : formContentType);
+        requestContentLength = data.size;
       }
       if (hasMaxBodyLength && method !== "get" && method !== "head") {
         const outboundLength = yield getBodyLength(data);
@@ -32795,7 +33621,16 @@ var factory = (env) => {
         }
       }
       headers.set("User-Agent", "axios/" + VERSION6, false);
-      const resolvedOptions = __spreadProps(__spreadValues({}, fetchOptions), {
+      const safeFetchOptions = fetchOptions == null ? fetchOptions : Object.assign(/* @__PURE__ */ Object.create(null), fetchOptions);
+      if (safeFetchOptions) {
+        delete safeFetchOptions.body;
+        delete safeFetchOptions.headers;
+        delete safeFetchOptions.method;
+        delete safeFetchOptions.signal;
+        delete safeFetchOptions.duplex;
+        delete safeFetchOptions.credentials;
+      }
+      const resolvedOptions = Object.assign(/* @__PURE__ */ Object.create(null), safeFetchOptions, {
         signal: composedSignal,
         method: method.toUpperCase(),
         headers: toByteStringHeaderObject(headers.normalize()),
@@ -32803,8 +33638,27 @@ var factory = (env) => {
         duplex: "half",
         credentials: isCredentialsSupported ? withCredentials : void 0
       });
+      if (isRequestSupported) {
+        utils_default.forEach(requestDefaults, (value, key2) => {
+          if (resolvedOptions[key2] === void 0) {
+            resolvedOptions[key2] = value;
+          }
+        });
+        if (resolvedOptions.signal === void 0) {
+          resolvedOptions.signal = null;
+        }
+        if (resolvedOptions.body === void 0) {
+          resolvedOptions.body = null;
+        }
+      }
+      if (maxRedirects === 0) {
+        resolvedOptions.redirect = "manual";
+        if (safeFetchOptions) {
+          safeFetchOptions.redirect = "manual";
+        }
+      }
       request2 = isRequestSupported && new Request(url, resolvedOptions);
-      let response = yield isRequestSupported ? _fetch(request2, fetchOptions) : _fetch(url, resolvedOptions);
+      let response = yield isRequestSupported ? _fetch(request2, safeFetchOptions) : _fetch(url, resolvedOptions);
       const responseHeaders = AxiosHeaders_default.from(response.headers);
       if (hasMaxContentLength) {
         const declaredLength = utils_default.toFiniteNumber(responseHeaders.getContentLength());
@@ -32833,7 +33687,7 @@ var factory = (env) => {
           if (hasMaxContentLength) {
             bytesRead = loadedBytes;
             if (bytesRead > maxContentLength) {
-              throw new AxiosError_default(
+              throw pendingResponseError = new AxiosError_default(
                 "maxContentLength size of " + maxContentLength + " exceeded",
                 AxiosError_default.ERR_BAD_RESPONSE,
                 config,
@@ -32908,6 +33762,9 @@ var factory = (env) => {
         request2 && !pendingBodyError.request && (pendingBodyError.request = request2);
         throw pendingBodyError;
       }
+      if (pendingResponseError) {
+        throw pendingResponseError;
+      }
       if (err instanceof AxiosError_default) {
         request2 && !err.request && (err.request = request2);
         throw err;
@@ -32934,15 +33791,28 @@ var factory = (env) => {
   });
 };
 var seedCache = /* @__PURE__ */ new Map();
+var createdAdapters = /* @__PURE__ */ new WeakSet();
+var createAdapter = (env) => {
+  const adapter2 = factory(env);
+  adapter2 && createdAdapters.add(adapter2);
+  return adapter2;
+};
+var isFetchAdapter = (adapter2) => createdAdapters.has(adapter2);
 var getFetch = (config) => {
-  let env = config && config.env || {};
-  const { fetch: fetch2, Request, Response } = env;
-  const seeds = [Request, Response, fetch2];
+  const env = /* @__PURE__ */ Object.create(null);
+  const configuredEnv = config && utils_default.hasOwnProp(config, "env") && config.env;
+  ["fetch", "Request", "Response", "Blob"].forEach((key2) => {
+    if (configuredEnv && utils_default.hasOwnProp(configuredEnv, key2)) {
+      env[key2] = configuredEnv[key2];
+    }
+  });
+  const { fetch: fetch2, Request, Response, Blob: Blob2 } = env;
+  const seeds = [Request, Response, fetch2, Blob2];
   let len = seeds.length, i = len, seed, target, map = seedCache;
   while (i--) {
     seed = seeds[i];
     target = map.get(seed);
-    target === void 0 && map.set(seed, target = i ? /* @__PURE__ */ new Map() : factory(env));
+    target === void 0 && map.set(seed, target = i ? /* @__PURE__ */ new Map() : createAdapter(env));
     map = target;
   }
   return target;
@@ -33001,6 +33871,9 @@ function getAdapter(adapters, config) {
   }
   return adapter2;
 }
+function isBuiltinAdapter(adapter2) {
+  return !!adapter2 && (adapter2 === knownAdapters.xhr || adapter2 === knownAdapters.http || isFetchAdapter(adapter2));
+}
 var adapters_default = {
   /**
    * Resolve an adapter from a list of adapter names or functions.
@@ -33008,11 +33881,40 @@ var adapters_default = {
    */
   getAdapter,
   /**
+   * Check whether a resolved adapter is a built-in one.
+   * @type {Function}
+   */
+  isBuiltinAdapter,
+  /**
    * Exposes all known adapters
    * @type {Object<string, Function|Object>}
    */
   adapters: knownAdapters
 };
+
+// node_modules/axios/lib/core/assertValidRequestUrl.js
+function assertValidRequestUrl(config, resolveAdapter) {
+  const url = utils_default.getSafeProp(config, "url");
+  if (url !== null && url !== void 0) {
+    return;
+  }
+  if (utils_default.getSafeProp(config, "baseURL")) {
+    return;
+  }
+  const adapter2 = resolveAdapter();
+  const httpAdapter = adapters_default.adapters.http;
+  if (httpAdapter && adapter2 === httpAdapter && utils_default.getSafeProp(config, "socketPath")) {
+    return;
+  }
+  if (!adapters_default.isBuiltinAdapter(adapter2)) {
+    return;
+  }
+  throw new AxiosError_default(
+    `Invalid URL: url cannot be ${url === null ? "null" : "undefined"} when baseURL is not set`,
+    AxiosError_default.ERR_INVALID_URL,
+    config
+  );
+}
 
 // node_modules/axios/lib/core/dispatchRequest.js
 function throwIfCancellationRequested(config) {
@@ -33023,17 +33925,28 @@ function throwIfCancellationRequested(config) {
     throw new CanceledError_default(null, config);
   }
 }
-function dispatchRequest(config) {
+function resolveClock() {
+  return typeof performance !== "undefined" && utils_default.isFunction(performance.now) ? () => performance.now() : Date.now;
+}
+function elapsedSince(now2, start) {
+  return Math.max(0, Math.round(now2() - start));
+}
+function dispatchRequest(_config) {
+  const config = utils_default.toSafeFlatObject(_config);
   throwIfCancellationRequested(config);
-  config.headers = AxiosHeaders_default.from(config.headers);
+  config.headers = AxiosHeaders_default.from(utils_default.getSafeProp(config, "headers"));
   config.data = transformData.call(config, config.transformRequest);
   if (["post", "put", "patch"].indexOf(config.method) !== -1) {
     config.headers.setContentType("application/x-www-form-urlencoded", false);
   }
   const adapter2 = adapters_default.getAdapter(config.adapter || defaults_default.adapter, config);
+  assertValidRequestUrl(config, () => adapter2);
+  const now2 = resolveClock();
+  const start = now2();
   return adapter2(config).then(
     function onAdapterResolution(response) {
       throwIfCancellationRequested(config);
+      response.duration = elapsedSince(now2, start);
       config.response = response;
       try {
         response.data = transformData.call(config, config.transformResponse, response);
@@ -33047,6 +33960,7 @@ function dispatchRequest(config) {
       if (!isCancel(reason)) {
         throwIfCancellationRequested(config);
         if (reason && reason.response) {
+          reason.response.duration = elapsedSince(now2, start);
           config.response = reason.response;
           try {
             reason.response.data = transformData.call(
@@ -33134,6 +34048,27 @@ var validator_default = {
 
 // node_modules/axios/lib/core/Axios.js
 var validators2 = validator_default.validators;
+var isHeadersBucket = (value) => {
+  if (value == null || utils_default.isPlainObject(value) || value instanceof AxiosHeaders_default) {
+    return true;
+  }
+  try {
+    return utils_default.isObject(value) && utils_default.getSafeProp(value, Symbol.toStringTag) === "AxiosHeaders" && [
+      "toJSON",
+      "set",
+      "get",
+      "has",
+      "delete",
+      "clear",
+      "normalize",
+      "concat",
+      "toString",
+      Symbol.iterator
+    ].every((method) => utils_default.isFunction(utils_default.getSafeProp(value, method)));
+  } catch (e) {
+    return false;
+  }
+};
 var Axios = class {
   constructor(instanceConfig) {
     this.defaults = instanceConfig || {};
@@ -33156,24 +34091,27 @@ var Axios = class {
         return yield this._request(configOrUrl, config);
       } catch (err) {
         if (err instanceof Error) {
-          let dummy = {};
-          Error.captureStackTrace ? Error.captureStackTrace(dummy) : dummy = new Error();
-          const stack2 = (() => {
-            if (!dummy.stack) {
-              return "";
-            }
-            const firstNewlineIndex = dummy.stack.indexOf("\n");
-            return firstNewlineIndex === -1 ? "" : dummy.stack.slice(firstNewlineIndex + 1);
-          })();
           try {
+            let dummy = {};
+            Error.captureStackTrace ? Error.captureStackTrace(dummy) : dummy = new Error();
+            const dummyStack = dummy.stack;
+            let stack2 = "";
+            if (typeof dummyStack === "string") {
+              const firstNewlineIndex = dummyStack.indexOf("\n");
+              stack2 = firstNewlineIndex === -1 ? "" : dummyStack.slice(firstNewlineIndex + 1);
+            }
             if (!err.stack) {
               err.stack = stack2;
             } else if (stack2) {
               const firstNewlineIndex = stack2.indexOf("\n");
               const secondNewlineIndex = firstNewlineIndex === -1 ? -1 : stack2.indexOf("\n", firstNewlineIndex + 1);
-              const stackWithoutTwoTopLines = secondNewlineIndex === -1 ? "" : stack2.slice(secondNewlineIndex + 1);
-              if (!String(err.stack).endsWith(stackWithoutTwoTopLines)) {
-                err.stack += "\n" + stack2;
+              const duplicateCheckSuffix = secondNewlineIndex === -1 ? stack2 : stack2.slice(secondNewlineIndex + 1);
+              const currentStack = String(err.stack);
+              const causeIndex = getCauseStackIndex(err, currentStack);
+              const stackHead = causeIndex === -1 ? currentStack : currentStack.slice(0, causeIndex);
+              const causeSection = causeIndex === -1 ? "" : currentStack.slice(causeIndex);
+              if (!stackHead.endsWith(duplicateCheckSuffix)) {
+                err.stack = stackHead + "\n" + stack2 + causeSection;
               }
             }
           } catch (e) {
@@ -33201,7 +34139,8 @@ var Axios = class {
           clarifyTimeoutError: validators2.transitional(validators2.boolean),
           legacyInterceptorReqResOrdering: validators2.transitional(validators2.boolean),
           advertiseZstdAcceptEncoding: validators2.transitional(validators2.boolean),
-          validateStatusUndefinedResolves: validators2.transitional(validators2.boolean)
+          validateStatusUndefinedResolves: validators2.transitional(validators2.boolean),
+          encodeBasicAuthUsername: validators2.transitional(validators2.boolean)
         },
         false
       );
@@ -33223,7 +34162,7 @@ var Axios = class {
       }
     }
     if (config.allowAbsoluteUrls !== void 0) {
-    } else if (this.defaults.allowAbsoluteUrls !== void 0) {
+    } else if (utils_default.hasOwnProp(this.defaults, "allowAbsoluteUrls") && this.defaults.allowAbsoluteUrls !== void 0) {
       config.allowAbsoluteUrls = this.defaults.allowAbsoluteUrls;
     } else {
       config.allowAbsoluteUrls = true;
@@ -33236,10 +34175,17 @@ var Axios = class {
       },
       true
     );
-    config.method = (config.method || this.defaults.method || "get").toLowerCase();
-    let contextHeaders = headers && utils_default.merge(headers.common, headers[config.method]);
-    headers && utils_default.forEach(["delete", "get", "head", "post", "put", "patch", "query", "common"], (method) => {
-      delete headers[method];
+    config.method = (utils_default.getSafeProp(config, "method") || utils_default.getSafeProp(this.defaults, "method") || "get").toLowerCase();
+    const commonHeaders = utils_default.getSafeProp(headers, "common");
+    const methodHeaders = utils_default.getSafeProp(headers, config.method);
+    const contextHeaders = headers && utils_default.merge(
+      isHeadersBucket(commonHeaders) ? commonHeaders : void 0,
+      isHeadersBucket(methodHeaders) ? methodHeaders : void 0
+    );
+    headers && utils_default.forEach(methodList_default.concat("common"), (method) => {
+      if (isHeadersBucket(utils_default.getSafeProp(headers, method))) {
+        delete headers[method];
+      }
     });
     config.headers = AxiosHeaders_default.concat(contextHeaders, headers);
     const requestInterceptorChain = [];
@@ -33281,16 +34227,31 @@ var Axios = class {
       const onFulfilled = requestInterceptorChain[i++];
       const onRejected = requestInterceptorChain[i++];
       try {
-        newConfig = onFulfilled(newConfig);
+        newConfig = onFulfilled ? onFulfilled(newConfig) : newConfig;
       } catch (error) {
-        onRejected.call(this, error);
+        if (!onRejected) {
+          promise = Promise.reject(error);
+          break;
+        }
+        try {
+          const rejectedResult = onRejected.call(this, error);
+          if (utils_default.isThenable(rejectedResult)) {
+            promise = Promise.resolve(rejectedResult).then(
+              () => dispatchRequest.call(this, newConfig)
+            );
+          }
+        } catch (rejectedError) {
+          promise = Promise.reject(rejectedError);
+        }
         break;
       }
     }
-    try {
-      promise = dispatchRequest.call(this, newConfig);
-    } catch (error) {
-      return Promise.reject(error);
+    if (!promise) {
+      try {
+        promise = dispatchRequest.call(this, newConfig);
+      } catch (error) {
+        promise = Promise.reject(error);
+      }
     }
     i = 0;
     len = responseInterceptorChain.length;
@@ -33301,34 +34262,42 @@ var Axios = class {
   }
   getUri(config) {
     config = mergeConfig(this.defaults, config);
+    assertValidRequestUrl(
+      config,
+      () => adapters_default.getAdapter(config.adapter || defaults_default.adapter, config)
+    );
     const fullPath = buildFullPath(config.baseURL, config.url, config.allowAbsoluteUrls, config);
     return buildURL(fullPath, config.params, config.paramsSerializer);
   }
 };
 utils_default.forEach(["delete", "get", "head", "options"], function forEachMethodNoData(method) {
   Axios.prototype[method] = function(url, config) {
-    return this.request(
-      mergeConfig(config || {}, {
-        method,
-        url,
-        data: config && utils_default.hasOwnProp(config, "data") ? config.data : void 0
-      })
-    );
+    return __async(this, null, function* () {
+      return this.request(
+        mergeConfig(config || {}, {
+          method,
+          url,
+          data: config && utils_default.hasOwnProp(config, "data") ? config.data : void 0
+        })
+      );
+    });
   };
 });
 utils_default.forEach(["post", "put", "patch", "query"], function forEachMethodWithData(method) {
   function generateHTTPMethod(isForm) {
     return function httpMethod(url, data, config) {
-      return this.request(
-        mergeConfig(config || {}, {
-          method,
-          headers: isForm ? {
-            "Content-Type": "multipart/form-data"
-          } : {},
-          url,
-          data
-        })
-      );
+      return __async(this, null, function* () {
+        return this.request(
+          mergeConfig(config || {}, {
+            method,
+            headers: isForm ? {
+              "Content-Type": "multipart/form-data"
+            } : {},
+            url,
+            data
+          })
+        );
+      });
     };
   }
   Axios.prototype[method] = generateHTTPMethod();
@@ -33486,14 +34455,22 @@ var HttpStatusCode = {
   Gone: 410,
   LengthRequired: 411,
   PreconditionFailed: 412,
+  /**
+   * @deprecated Use `ContentTooLarge` instead.
+   */
   PayloadTooLarge: 413,
+  ContentTooLarge: 413,
   UriTooLong: 414,
   UnsupportedMediaType: 415,
   RangeNotSatisfiable: 416,
   ExpectationFailed: 417,
   ImATeapot: 418,
   MisdirectedRequest: 421,
+  /**
+   * @deprecated Use `UnprocessableContent` instead.
+   */
   UnprocessableEntity: 422,
+  UnprocessableContent: 422,
   Locked: 423,
   FailedDependency: 424,
   TooEarly: 425,
@@ -33513,6 +34490,7 @@ var HttpStatusCode = {
   LoopDetected: 508,
   NotExtended: 510,
   NetworkAuthenticationRequired: 511,
+  WebServerReturnsAnUnknownError: 520,
   WebServerIsDown: 521,
   ConnectionTimedOut: 522,
   OriginIsUnreachable: 523,
@@ -33521,7 +34499,9 @@ var HttpStatusCode = {
   InvalidSslCertificate: 526
 };
 Object.entries(HttpStatusCode).forEach(([key2, value]) => {
-  HttpStatusCode[value] = key2;
+  if (HttpStatusCode[value] === void 0) {
+    HttpStatusCode[value] = key2;
+  }
 });
 var HttpStatusCode_default = HttpStatusCode;
 
@@ -41468,7 +42448,7 @@ function SiteTab($$anchor, $$props) {
   append_styles($$anchor, $$css17);
   const $changes = () => store_get(changes, "$changes", $$stores);
   const [$$stores, $$cleanup] = setup_stores();
-  const countFor = mutable_source();
+  const counts = mutable_source();
   let loading = prop($$props, "loading", 8);
   let error = prop($$props, "error", 8);
   let onRetry = prop($$props, "onRetry", 8);
@@ -41499,8 +42479,18 @@ function SiteTab($$anchor, $$props) {
     reveal(isActive);
     return { update: reveal };
   }
+  const countFor = (id, all3) => {
+    var _a6;
+    return (_a6 = all3.get(id)) !== null && _a6 !== void 0 ? _a6 : 0;
+  };
   legacy_pre_effect(() => $changes(), () => {
-    set(countFor, (id) => [...$changes().values()].filter((c) => c.section === id).length);
+    set(counts, [...$changes().values()].reduce(
+      (acc, c) => {
+        var _a6;
+        return acc.set(c.section, ((_a6 = acc.get(c.section)) !== null && _a6 !== void 0 ? _a6 : 0) + 1);
+      },
+      /* @__PURE__ */ new Map()
+    ));
   });
   legacy_pre_effect_reset();
   init();
@@ -41527,11 +42517,11 @@ function SiteTab($$anchor, $$props) {
         reset(span_1);
         next();
         template_effect(($0) => set_text(text_1, $0), [
-          () => (get2(countFor), get2(section), untrack(() => get2(countFor)(get2(section).id)))
+          () => (get2(section), get2(counts), untrack(() => countFor(get2(section).id, get2(counts))))
         ]);
         append($$anchor3, fragment);
       };
-      var d = user_derived(() => (get2(countFor), get2(section), untrack(() => get2(countFor)(get2(section).id) > 0)));
+      var d = user_derived(() => (get2(section), get2(counts), untrack(() => countFor(get2(section).id, get2(counts)) > 0)));
       if_block(node_1, ($$render) => {
         if (get2(d)) $$render(consequent);
       });
@@ -41748,7 +42738,7 @@ function uploadFavicon(vault, settings, octokit, owner, repo, branch2) {
         import_js_logger15.default.info("Favicons are identical, skipping update");
         return;
       }
-    } catch (error) {
+    } catch (e) {
       faviconExists = false;
     }
     if (!faviconExists || !faviconsAreIdentical) {
@@ -42337,7 +43327,7 @@ function StatusFilters($$anchor, $$props) {
   {
     var consequent_1 = ($$anchor2) => {
       var div = root_215();
-      each(div, 5, () => get2(shown), index, ($$anchor3, status) => {
+      each(div, 5, () => get2(shown), (status) => status, ($$anchor3, status) => {
         var button = root_118();
         let classes;
         var node_1 = child(button);
@@ -43953,7 +44943,7 @@ var root_184 = from_html(`<button class="dg-strip-action svelte-seznc9">Check ag
 var root_193 = from_html(`<!> <!> <a class="dg-build-link svelte-seznc9">Open on Forestry.md<span aria-hidden="true" class="svelte-seznc9"><!></span></a>`, 1);
 var root_202 = from_html(`<div class="dg-build-strip-end svelte-seznc9"><button class="clickable-icon dg-build-dismiss svelte-seznc9"><!></button></div>`);
 var root_2110 = from_html(`<div role="group" aria-label="Current publish"><span aria-hidden="true"><!></span> <div class="dg-build-strip-main svelte-seznc9"><p class="dg-build-strip-headline svelte-seznc9"><!> <strong class="svelte-seznc9"> </strong> <!></p> <!> <!> <!> <p class="dg-build-strip-meta svelte-seznc9"><!> <!></p></div> <!></div>`);
-var root_224 = from_html(`<span class="dg-muted svelte-seznc9" aria-hidden="true"> </span> `, 1);
+var root_224 = from_html(`<span class="dg-muted svelte-seznc9" aria-hidden="true"> </span>`);
 var root_233 = from_html(`<span class="dg-builds-meta svelte-seznc9">Running for <span class="dg-num svelte-seznc9"> </span></span>`);
 var root_243 = from_html(`<span class="dg-builds-meta svelte-seznc9">Took <span class="dg-num svelte-seznc9"> </span></span>`);
 var root_253 = from_html(`<span aria-hidden="true"><!></span>`);
@@ -44157,6 +45147,7 @@ function RecentBuilds($$anchor, $$props) {
       set(announcement, get2(checkNote) ? `${get2(checkNote)}.` : get2(announcement));
     });
   }
+  const cleared = (..._deps) => "";
   let sproutGrows = mutable_source(false);
   let sawRunning = mutable_source(false);
   const PHASE_ANNOUNCEMENT = {
@@ -44262,9 +45253,9 @@ function RecentBuilds($$anchor, $$props) {
     set(watched, set(_b3, get2(builds).find((b) => b.runId === $updates().watchedRunId)) !== null && safe_get(_b3) !== void 0 ? safe_get(_b3) : null);
   });
   legacy_pre_effect(
-    () => ($updates(), get2(messageStep), get2(watched), isRunning, get2(latest), deriveBuildStatus, get2(live), headlineText),
+    () => ($updates(), get2(watched), isRunning, get2(latest), deriveBuildStatus, get2(live), headlineText, get2(messageStep)),
     () => {
-      set(strip, (() => {
+      set(strip, ((_step) => {
         var _a7, _b4;
         const {
           phase,
@@ -44273,10 +45264,6 @@ function RecentBuilds($$anchor, $$props) {
           timedOut,
           timedOutBeforeStart
         } = $updates();
-        get2(
-          messageStep
-          // re-pick the line as it rotates
-        );
         if (awaitingNewBuild) {
           return {
             kind: "running",
@@ -44343,7 +45330,7 @@ function RecentBuilds($$anchor, $$props) {
           };
         }
         return null;
-      })());
+      })(get2(messageStep)));
     }
   );
   legacy_pre_effect(() => get2(strip), () => {
@@ -44368,7 +45355,7 @@ function RecentBuilds($$anchor, $$props) {
     set(stripPill, !!get2(strip) && !get2(strip).detail && get2(strip).lead !== "Live site:" && get2(strip).lead !== "Not published:");
   });
   legacy_pre_effect(() => (get2(strip), safe_get(_d)), () => {
-    get2(strip) === null || get2(strip) === void 0 ? void 0 : get2(strip).kind, set(_d, get2(strip) === null || get2(strip) === void 0 ? void 0 : get2(strip).build) === null || safe_get(_d) === void 0 ? void 0 : safe_get(_d).runId, set(checkNote, "");
+    set(checkNote, cleared(get2(strip) === null || get2(strip) === void 0 ? void 0 : get2(strip).kind, set(_d, get2(strip) === null || get2(strip) === void 0 ? void 0 : get2(strip).build) === null || safe_get(_d) === void 0 ? void 0 : safe_get(_d).runId));
   });
   legacy_pre_effect(() => (get2(building), get2(typical), get2(elapsedSeconds)), () => {
     set(slow, get2(building) && get2(typical) !== null && get2(elapsedSeconds) !== null && get2(elapsedSeconds) > get2(typical) * 1.5);
@@ -44911,21 +45898,18 @@ function RecentBuilds($$anchor, $$props) {
       var node_26 = sibling(span_27);
       {
         var consequent_27 = ($$anchor3) => {
-          var fragment_9 = root_224();
-          var span_28 = first_child(fragment_9);
+          var span_28 = root_224();
           var text_22 = child(span_28, true);
           reset(span_28);
-          var text_23 = sibling(span_28, 1, true);
-          text_23.nodeValue = " ";
           template_effect(() => set_text(text_22, get2(lead)));
-          append($$anchor3, fragment_9);
+          append($$anchor3, span_28);
         };
         if_block(node_26, ($$render) => {
           if (get2(lead)) $$render(consequent_27);
         });
       }
       var strong_1 = sibling(node_26);
-      var text_24 = child(strong_1, true);
+      var text_23 = child(strong_1, true);
       reset(strong_1);
       reset(span_26);
       var node_27 = sibling(span_26, 2);
@@ -44933,10 +45917,10 @@ function RecentBuilds($$anchor, $$props) {
         var consequent_28 = ($$anchor3) => {
           var span_29 = root_233();
           var span_30 = sibling(child(span_29));
-          var text_25 = child(span_30, true);
+          var text_24 = child(span_30, true);
           reset(span_30);
           reset(span_29);
-          template_effect(($0) => set_text(text_25, $0), [
+          template_effect(($0) => set_text(text_24, $0), [
             () => (deep_read_state(formatDuration), deep_read_state(secondsSince), build(), get2(now2), untrack(() => formatDuration(secondsSince(build().createdAt, get2(now2)))))
           ]);
           append($$anchor3, span_29);
@@ -44945,10 +45929,10 @@ function RecentBuilds($$anchor, $$props) {
         var consequent_29 = ($$anchor3) => {
           var span_31 = root_243();
           var span_32 = sibling(child(span_31));
-          var text_26 = child(span_32, true);
+          var text_25 = child(span_32, true);
           reset(span_32);
           reset(span_31);
-          template_effect(($0) => set_text(text_26, $0), [
+          template_effect(($0) => set_text(text_25, $0), [
             () => (deep_read_state(formatDuration), build(), untrack(() => formatDuration(build().durationSeconds)))
           ]);
           append($$anchor3, span_31);
@@ -44961,14 +45945,14 @@ function RecentBuilds($$anchor, $$props) {
       reset(span_25);
       var span_33 = sibling(span_25, 2);
       var span_34 = child(span_33);
-      var text_27 = child(span_34, true);
+      var text_26 = child(span_34, true);
       reset(span_34);
       var time = sibling(span_34, 2);
       var span_35 = child(time);
-      var text_28 = child(span_35, true);
+      var text_27 = child(span_35, true);
       reset(span_35);
       var span_36 = sibling(span_35);
-      var text_29 = child(span_36, true);
+      var text_28 = child(span_36, true);
       reset(span_36);
       reset(time);
       reset(span_33);
@@ -44993,13 +45977,13 @@ function RecentBuilds($$anchor, $$props) {
           set_class(span_23, 1, `dg-lamp small tone-${(_a7 = (status(), untrack(() => status().tone))) != null ? _a7 : ""}`, "svelte-seznc9");
           classes_3 = set_class(span_24, 1, "dg-lamp-dot svelte-seznc9", null, classes_3, $0);
           set_text(text_21, `${(_b4 = (status(), untrack(() => status().label))) != null ? _b4 : ""}:`);
-          set_text(text_24, $1);
+          set_text(text_23, $1);
           set_class(span_34, 1, `dg-pill tone-${(_c3 = (status(), untrack(() => status().tone))) != null ? _c3 : ""}`, "svelte-seznc9");
-          set_text(text_27, (status(), untrack(() => status().label)));
+          set_text(text_26, (status(), untrack(() => status().label)));
           set_attribute2(time, "datetime", (build(), untrack(() => build().createdAt)));
           set_attribute2(time, "title", $2);
-          set_text(text_28, $3);
-          set_text(text_29, $4);
+          set_text(text_27, $3);
+          set_text(text_28, $4);
         },
         [
           () => ({ pulse: isRunning(build()) }),
@@ -45012,7 +45996,7 @@ function RecentBuilds($$anchor, $$props) {
       append($$anchor2, fragment_8);
     };
     var div_3 = child(section);
-    var text_30 = child(div_3, true);
+    var text_29 = child(div_3, true);
     reset(div_3);
     var node_30 = sibling(div_3, 2);
     {
@@ -45038,36 +46022,36 @@ function RecentBuilds($$anchor, $$props) {
         var node_33 = child(span_39);
         {
           var consequent_32 = ($$anchor3) => {
-            var text_31 = text("Checking\u2026");
-            append($$anchor3, text_31);
+            var text_30 = text("Checking\u2026");
+            append($$anchor3, text_30);
           };
           var consequent_33 = ($$anchor3) => {
-            var text_32 = text("Couldn't load publishes");
-            append($$anchor3, text_32);
+            var text_31 = text("Couldn't load publishes");
+            append($$anchor3, text_31);
           };
           var consequent_34 = ($$anchor3) => {
-            var text_33 = text("Planted, no notes yet");
-            append($$anchor3, text_33);
+            var text_32 = text("Planted, no notes yet");
+            append($$anchor3, text_32);
           };
           var consequent_35 = ($$anchor3) => {
-            var fragment_11 = root_273();
-            var text_34 = first_child(fragment_11, true);
-            var text_35 = sibling(text_34, 3, true);
+            var fragment_10 = root_273();
+            var text_33 = first_child(fragment_10, true);
+            var text_34 = sibling(text_33, 3, true);
             template_effect(
               ($0, $1) => {
-                set_text(text_34, $0);
-                set_text(text_35, $1);
+                set_text(text_33, $0);
+                set_text(text_34, $1);
               },
               [
                 () => (get2(latest), untrack(() => rowLabel(get2(latest)).label)),
                 () => (deep_read_state(timeAgo), get2(latest), get2(now2), untrack(() => timeAgo(get2(latest).createdAt, get2(now2))))
               ]
             );
-            append($$anchor3, fragment_11);
+            append($$anchor3, fragment_10);
           };
           var alternate_3 = ($$anchor3) => {
-            var text_36 = text("No publishes yet");
-            append($$anchor3, text_36);
+            var text_35 = text("No publishes yet");
+            append($$anchor3, text_35);
           };
           if_block(node_33, ($$render) => {
             if ($updates(), untrack(() => !$updates().loaded)) $$render(consequent_32);
@@ -45094,14 +46078,14 @@ function RecentBuilds($$anchor, $$props) {
         var node_35 = child(span_40);
         {
           var consequent_38 = ($$anchor3) => {
-            var fragment_12 = root_293();
-            var node_36 = sibling(first_child(fragment_12));
+            var fragment_11 = root_293();
+            var node_36 = sibling(first_child(fragment_11));
             {
               var consequent_37 = ($$anchor4) => {
                 var span_41 = root_128();
-                var text_37 = child(span_41);
+                var text_36 = child(span_41);
                 reset(span_41);
-                template_effect(($0) => set_text(text_37, `\xA0\xB7 as of ${$0 != null ? $0 : ""}`), [
+                template_effect(($0) => set_text(text_36, `\xA0\xB7 as of ${$0 != null ? $0 : ""}`), [
                   () => (deep_read_state(timeAgo), $updates(), get2(now2), untrack(() => timeAgo(new Date($updates().loadedAt).toISOString(), get2(now2))))
                 ]);
                 append($$anchor4, span_41);
@@ -45110,7 +46094,7 @@ function RecentBuilds($$anchor, $$props) {
                 if ($updates(), untrack(() => $updates().loadedAt)) $$render(consequent_37);
               });
             }
-            append($$anchor3, fragment_12);
+            append($$anchor3, fragment_11);
           };
           if_block(node_35, ($$render) => {
             if ($updates(), untrack(() => !$updates().loadFailed)) $$render(consequent_38);
@@ -45121,9 +46105,9 @@ function RecentBuilds($$anchor, $$props) {
         {
           var consequent_39 = ($$anchor3) => {
             var span_42 = root_128();
-            var text_38 = child(span_42, true);
+            var text_37 = child(span_42, true);
             reset(span_42);
-            template_effect(() => set_text(text_38, get2(checkNote)));
+            template_effect(() => set_text(text_37, get2(checkNote)));
             append($$anchor3, span_42);
           };
           if_block(node_37, ($$render) => {
@@ -45144,16 +46128,16 @@ function RecentBuilds($$anchor, $$props) {
         var span_43 = root_319();
         let classes_6;
         var span_44 = child(span_43);
-        var text_39 = child(span_44, true);
+        var text_38 = child(span_44, true);
         reset(span_44);
-        var text_40 = sibling(span_44);
+        var text_39 = sibling(span_44);
         reset(span_43);
         template_effect(() => {
           var _a7;
           classes_6 = set_class(span_43, 1, "dg-builds-quota svelte-seznc9", null, classes_6, { "is-low": get2(quotaLow) });
           set_attribute2(span_43, "title", get2(quotaResets));
-          set_text(text_39, (get2(limits), untrack(() => get2(limits).builds.monthlyRemaining)));
-          set_text(text_40, ` ${(_a7 = (get2(limits), untrack(() => get2(limits).builds.monthlyRemaining === 1 ? "publish" : "publishes"))) != null ? _a7 : ""}
+          set_text(text_38, (get2(limits), untrack(() => get2(limits).builds.monthlyRemaining)));
+          set_text(text_39, ` ${(_a7 = (get2(limits), untrack(() => get2(limits).builds.monthlyRemaining === 1 ? "publish" : "publishes"))) != null ? _a7 : ""}
 				left this month`);
         });
         append($$anchor2, span_43);
@@ -45168,14 +46152,14 @@ function RecentBuilds($$anchor, $$props) {
     {
       var consequent_42 = ($$anchor2) => {
         var p_5 = root_323();
-        var text_41 = child(p_5, true);
+        var text_40 = child(p_5, true);
         reset(p_5);
-        template_effect(() => set_text(text_41, ($updates(), get2(builds), untrack(() => $updates().loadFailed ? $updates().loadFailedKind === "unauthorized" ? "Forestry.md didn't accept your Garden Key. Reconnect your garden in the plugin settings." : "Couldn't reach Forestry.md. Check your connection, then try again." : get2(builds).length > 0 ? "Earlier publishes show up here." : "Publish a note and it shows up here."))));
+        template_effect(() => set_text(text_40, ($updates(), get2(builds), untrack(() => $updates().loadFailed ? $updates().loadFailedKind === "unauthorized" ? "Forestry.md didn't accept your Garden Key. Reconnect your garden in the plugin settings." : "Couldn't reach Forestry.md. Check your connection, then try again." : get2(builds).length > 0 ? "Earlier publishes show up here." : "Publish a note and it shows up here."))));
         append($$anchor2, p_5);
       };
       var alternate_6 = ($$anchor2) => {
-        var fragment_13 = root_432();
-        var ol = first_child(fragment_13);
+        var fragment_12 = root_432();
+        var ol = first_child(fragment_12);
         let classes_7;
         each(ol, 5, () => get2(rows), (build) => build.runId, ($$anchor3, build) => {
           const status = derived_safe_equal(() => (get2(build), untrack(() => rowLabel(get2(build)))));
@@ -45227,9 +46211,9 @@ function RecentBuilds($$anchor, $$props) {
               {
                 var consequent_44 = ($$anchor5) => {
                   var p_6 = root_353();
-                  var text_42 = child(p_6, true);
+                  var text_41 = child(p_6, true);
                   reset(p_6);
-                  template_effect(() => set_text(text_42, (get2(build), untrack(() => get2(build).friendlyError.hint))));
+                  template_effect(() => set_text(text_41, (get2(build), untrack(() => get2(build).friendlyError.hint))));
                   append($$anchor5, p_6);
                 };
                 if_block(node_44, ($$render) => {
@@ -45242,8 +46226,8 @@ function RecentBuilds($$anchor, $$props) {
               var node_45 = sibling(node_44, 2);
               {
                 var consequent_46 = ($$anchor5) => {
-                  var fragment_14 = root_382();
-                  var ul = sibling(first_child(fragment_14), 2);
+                  var fragment_13 = root_382();
+                  var ul = sibling(first_child(fragment_13), 2);
                   each(
                     ul,
                     5,
@@ -45256,21 +46240,21 @@ function RecentBuilds($$anchor, $$props) {
                       {
                         var consequent_45 = ($$anchor7) => {
                           var button_8 = root_144();
-                          var text_43 = child(button_8, true);
+                          var text_42 = child(button_8, true);
                           reset(button_8);
-                          template_effect(() => set_text(text_43, get2(note)));
+                          template_effect(() => set_text(text_42, get2(note)));
                           event("click", button_8, () => openFile()(get2(path)));
                           append($$anchor7, button_8);
                         };
                         var alternate_5 = ($$anchor7) => {
-                          var fragment_15 = root_363();
-                          var text_44 = first_child(fragment_15);
+                          var fragment_14 = root_363();
+                          var text_43 = first_child(fragment_14);
                           next();
                           template_effect(() => {
                             var _a7;
-                            return set_text(text_44, `${(_a7 = get2(note)) != null ? _a7 : ""} `);
+                            return set_text(text_43, `${(_a7 = get2(note)) != null ? _a7 : ""} `);
                           });
-                          append($$anchor7, fragment_15);
+                          append($$anchor7, fragment_14);
                         };
                         if_block(node_46, ($$render) => {
                           if (get2(path)) $$render(consequent_45);
@@ -45282,7 +46266,7 @@ function RecentBuilds($$anchor, $$props) {
                     }
                   );
                   reset(ul);
-                  append($$anchor5, fragment_14);
+                  append($$anchor5, fragment_13);
                 };
                 if_block(node_45, ($$render) => {
                   if (get2(build), untrack(() => {
@@ -45292,7 +46276,7 @@ function RecentBuilds($$anchor, $$props) {
                 });
               }
               var p_7 = sibling(node_45, 2);
-              var text_45 = child(p_7);
+              var text_44 = child(p_7);
               reset(p_7);
               var div_8 = sibling(p_7, 2);
               var node_47 = child(div_8);
@@ -45300,11 +46284,11 @@ function RecentBuilds($$anchor, $$props) {
                 var consequent_47 = ($$anchor5) => {
                   var details = root_392();
                   var pre = sibling(child(details), 2);
-                  var text_46 = child(pre, true);
+                  var text_45 = child(pre, true);
                   reset(pre);
                   var button_9 = sibling(pre, 2);
                   reset(details);
-                  template_effect(() => set_text(text_46, (get2(build), untrack(() => get2(build).errorMessage))));
+                  template_effect(() => set_text(text_45, (get2(build), untrack(() => get2(build).errorMessage))));
                   event("click", button_9, () => {
                     var _a7;
                     return copyOutput((_a7 = get2(build).errorMessage) != null ? _a7 : "");
@@ -45327,7 +46311,7 @@ function RecentBuilds($$anchor, $$props) {
               template_effect(
                 ($0) => {
                   set_attribute2(div_7, "id", get2(panelId));
-                  set_text(text_45, `Started ${$0 != null ? $0 : ""}`);
+                  set_text(text_44, `Started ${$0 != null ? $0 : ""}`);
                 },
                 [
                   () => (deep_read_state(fullDate), get2(build), untrack(() => fullDate(get2(build).createdAt)))
@@ -45363,7 +46347,7 @@ function RecentBuilds($$anchor, $$props) {
           });
         }
         template_effect(() => classes_7 = set_class(ol, 1, "dg-builds-rows svelte-seznc9", null, classes_7, { "has-open": get2(openRows).size > 0 }));
-        append($$anchor2, fragment_13);
+        append($$anchor2, fragment_12);
       };
       if_block(node_39, ($$render) => {
         if (get2(rows), untrack(() => get2(rows).length === 0)) $$render(consequent_42);
@@ -45373,7 +46357,7 @@ function RecentBuilds($$anchor, $$props) {
     reset(div_5);
     reset(section);
     template_effect(() => {
-      set_text(text_30, get2(announcement));
+      set_text(text_29, get2(announcement));
       set_attribute2(button_5, "aria-expanded", get2(expanded));
       set_attribute2(button_5, "aria-controls", listId);
       classes_5 = set_class(span_38, 1, "dg-builds-chevron svelte-seznc9", null, classes_5, { open: get2(expanded) });
@@ -45461,25 +46445,25 @@ function Tutorial($$anchor, $$props) {
 
 // src/views/PublicationCenterView/PublicationCenter.svelte
 var import_js_logger16 = __toESM(require_logger());
-var root28 = from_html(`<button>Open settings</button>`);
-var root_130 = from_html(`<div class="dg-pc-state svelte-g0az0q" role="alert"><div class="dg-pc-state-icon dg-pc-state-icon-error svelte-g0az0q"><!></div> <h2 class="dg-pc-state-title svelte-g0az0q"> </h2> <p class="dg-pc-state-body svelte-g0az0q"> </p> <div class="dg-pc-state-actions svelte-g0az0q"><button class="mod-cta">Try again</button> <!></div> <details class="dg-pc-state-details svelte-g0az0q"><summary class="svelte-g0az0q">Technical details</summary> <pre class="svelte-g0az0q"> </pre> <button>Copy details</button></details></div>`);
-var root_225 = from_html(`<div class="dg-pc-state svelte-g0az0q" role="status"><div class="dg-pc-state-icon dg-rotate svelte-g0az0q"><!></div> <p class="dg-pc-state-body svelte-g0az0q">Checking what's ready to publish\u2026</p></div>`);
-var root_320 = from_html(`<div class="dg-pc-callout dg-pc-home-banner"><div class="dg-pc-callout-header"><div class="dg-pc-callout-title"><!> No home page yet</div> <button>Choose home page</button></div> <div>Visitors see a plain list of notes at your site root
+var root28 = from_html(`<div class="dg-pc-callout dg-pc-home-banner"><div class="dg-pc-callout-header"><div class="dg-pc-callout-title"><!> No home page yet</div> <button>Choose home page</button></div> <div>Visitors see a plain list of notes at your site root
 						until you pick a note as the home page.</div></div>`);
-var root_414 = from_html(`<div class="dg-pc-callout dg-pc-branch-banner" role="alert"><div class="dg-pc-callout-header"><div class="dg-pc-callout-title"> </div> <button>Refresh</button></div> <div> </div></div>`);
-var root_59 = from_html(`<div class="dg-pc-callout dg-pc-limit" role="alert"><div class="dg-pc-callout-header"><div class="dg-pc-callout-title"> </div> <button class="clickable-icon" aria-label="Dismiss"><!></button></div> <div><!> <a href="https://dashboard.forestry.md/settings">Open Forestry.md settings</a></div></div>`);
-var root_69 = from_html(`<div class="dg-pc-publish-error svelte-g0az0q" role="alert"><div class="dg-pc-publish-error-header svelte-g0az0q"><strong class="dg-pc-publish-error-title svelte-g0az0q"><!> Couldn't publish</strong> <div class="dg-pc-publish-error-actions svelte-g0az0q"><button>Copy details</button> <button>Dismiss</button></div></div> <div class="dg-pc-publish-error-hint svelte-g0az0q"><!> If it keeps failing, use "Copy details" and paste it in the <a class="svelte-g0az0q">Discord</a> so we can help.</div> <details class="dg-pc-publish-error-details svelte-g0az0q"><summary class="svelte-g0az0q">Technical details</summary> <pre class="dg-pc-publish-error-message svelte-g0az0q"> </pre></details></div>`);
-var root_78 = from_html(`<span class="dg-pc-tab-count svelte-g0az0q"> </span><span class="dg-sr-only">to review</span>`, 1);
-var root_87 = from_html(`<span class="dg-pc-tab-count svelte-g0az0q"> </span><span class="dg-sr-only">not published</span>`, 1);
-var root_97 = from_html(`<div class="dg-pc-layout svelte-g0az0q" role="tabpanel"><!></div>`);
-var root_106 = from_html(`<label class="dg-pc-select-all svelte-g0az0q"><input type="checkbox"/> <span>Select all</span> <span class="dg-pc-select-all-count svelte-g0az0q"><!> </span></label>`);
-var root_1112 = from_html(`<!> <!>`, 1);
-var root_1210 = from_html(`<button>Show published notes</button>`);
-var root_135 = from_html(`<div class="dg-pc-empty svelte-g0az0q"><p class="dg-pc-empty-title svelte-g0az0q">Your garden is up to date</p> <p class="svelte-g0az0q">Every note marked for publishing is live.</p> <!></div>`);
-var root_145 = from_html(`<div class="dg-pc-empty svelte-g0az0q"><p class="svelte-g0az0q">No notes match the filters.</p> <button>Show notes to publish</button></div>`);
-var root_155 = from_html(`<div role="tabpanel"><div><!> <!></div> <div class="dg-pc-diff-pane svelte-g0az0q"><!></div></div>`);
-var root_165 = from_html(`<div class="dg-pc-top svelte-g0az0q"><!> <!> <!> <!> <!> <!></div> <div class="dg-pc-tabs svelte-g0az0q" role="tablist" aria-label="What to publish"><button role="tab">Notes <!></button> <button role="tab">Site <!></button></div> <!> <!> <!>`, 1);
-var root_175 = from_html(`<div class="dg-pc-root svelte-g0az0q"><!></div>`);
+var root_130 = from_html(`<div class="dg-pc-callout dg-pc-branch-banner" role="alert"><div class="dg-pc-callout-header"><div class="dg-pc-callout-title"> </div> <button>Refresh</button></div> <div> </div></div>`);
+var root_225 = from_html(`<div class="dg-pc-callout dg-pc-limit" role="alert"><div class="dg-pc-callout-header"><div class="dg-pc-callout-title"> </div> <button class="clickable-icon" aria-label="Dismiss"><!></button></div> <div><!> <a href="https://dashboard.forestry.md/settings">Open Forestry.md settings</a></div></div>`);
+var root_320 = from_html(`<div class="dg-pc-publish-error svelte-g0az0q" role="alert"><div class="dg-pc-publish-error-header svelte-g0az0q"><strong class="dg-pc-publish-error-title svelte-g0az0q"><!> Couldn't publish</strong> <div class="dg-pc-publish-error-actions svelte-g0az0q"><button>Copy details</button> <button>Dismiss</button></div></div> <div class="dg-pc-publish-error-hint svelte-g0az0q"><!> If it keeps failing, use "Copy details" and paste it in the <a class="svelte-g0az0q">Discord</a> so we can help.</div> <details class="dg-pc-publish-error-details svelte-g0az0q"><summary class="svelte-g0az0q">Technical details</summary> <pre class="dg-pc-publish-error-message svelte-g0az0q"> </pre></details></div>`);
+var root_414 = from_html(`<div class="dg-pc-top svelte-g0az0q"><!> <!> <!> <!> <!> <!></div>`);
+var root_59 = from_html(`<span class="dg-pc-tab-count svelte-g0az0q"> </span><span class="dg-sr-only">to review</span>`, 1);
+var root_69 = from_html(`<span class="dg-pc-tab-count svelte-g0az0q"> </span><span class="dg-sr-only">not published</span>`, 1);
+var root_78 = from_html(`<div class="dg-pc-layout svelte-g0az0q" role="tabpanel"><!></div>`);
+var root_87 = from_html(`<button>Open settings</button>`);
+var root_97 = from_html(`<div class="dg-pc-layout svelte-g0az0q" role="tabpanel"><div class="dg-pc-state svelte-g0az0q" role="alert"><div class="dg-pc-state-icon dg-pc-state-icon-error svelte-g0az0q"><!></div> <h2 class="dg-pc-state-title svelte-g0az0q"> </h2> <p class="dg-pc-state-body svelte-g0az0q"> </p> <div class="dg-pc-state-actions svelte-g0az0q"><button class="mod-cta">Try again</button> <!></div> <details class="dg-pc-state-details svelte-g0az0q"><summary class="svelte-g0az0q">Technical details</summary> <pre class="svelte-g0az0q"> </pre> <button>Copy details</button></details></div></div>`);
+var root_106 = from_html(`<div class="dg-pc-layout svelte-g0az0q" role="tabpanel"><div class="dg-pc-state svelte-g0az0q" role="status"><div class="dg-pc-state-icon dg-rotate svelte-g0az0q"><!></div> <p class="dg-pc-state-body svelte-g0az0q">Checking what's ready to publish\u2026</p></div></div>`);
+var root_1112 = from_html(`<label class="dg-pc-select-all svelte-g0az0q"><input type="checkbox"/> <span>Select all</span> <span class="dg-pc-select-all-count svelte-g0az0q"><!> </span></label>`);
+var root_1210 = from_html(`<!> <!>`, 1);
+var root_135 = from_html(`<button>Show published notes</button>`);
+var root_145 = from_html(`<div class="dg-pc-empty svelte-g0az0q"><p class="dg-pc-empty-title svelte-g0az0q">Your garden is up to date</p> <p class="svelte-g0az0q">Every note marked for publishing is live.</p> <!></div>`);
+var root_155 = from_html(`<div class="dg-pc-empty svelte-g0az0q"><p class="svelte-g0az0q">No notes match the filters.</p> <button>Show notes to publish</button></div>`);
+var root_165 = from_html(`<div role="tabpanel"><div><!> <!></div> <div class="dg-pc-diff-pane svelte-g0az0q"><!></div></div>`);
+var root_175 = from_html(`<div class="dg-pc-root svelte-g0az0q"><!> <div class="dg-pc-tabs svelte-g0az0q" role="tablist" aria-label="What to publish"><button role="tab">Notes <!></button> <button role="tab">Site <!></button></div> <!> <!> <!></div>`);
 var $$css28 = {
   hash: "svelte-g0az0q",
   code: `.dg-pc-root.svelte-g0az0q {display:flex;flex-direction:column;height:100%;box-sizing:border-box;
@@ -45660,7 +46644,14 @@ function PublicationCenter($$anchor, $$props) {
     ].map((c) => blocked && c.id === "BASE_THEME" ? Object.assign(Object.assign({}, c), { blockedReason: blocked }) : blocked && c.id === "THEME" ? Object.assign(Object.assign({}, c), { blockedReason: "Held back until Light or dark matches." }) : c);
     siteChanges.set(new Map(changes.map((c) => [c.id, c])));
   }
+  let siteLoadInFlight = null;
   function loadSite() {
+    siteLoadInFlight !== null && siteLoadInFlight !== void 0 ? siteLoadInFlight : siteLoadInFlight = pullSite().finally(() => {
+      siteLoadInFlight = null;
+    });
+    return siteLoadInFlight;
+  }
+  function pullSite() {
     return __awaiter(this, void 0, void 0, function* () {
       set(siteLoading, !siteLoaded);
       set(siteError, null);
@@ -45746,7 +46737,7 @@ function PublicationCenter($$anchor, $$props) {
         set(annotated, annotateFiles(s2));
         set(selected, background ? mergeSelection(prevSelected, prevAllPaths, get2(annotated)) : defaultSelection(get2(annotated)));
         validate(s2);
-        loadSite();
+        if (background || !siteLoaded) loadSite();
         lastRefreshAt = Date.now();
         if (get2(activePath) && !get2(annotated).some((f) => f.path === get2(activePath))) {
           set(activePath, null);
@@ -45954,6 +46945,7 @@ function PublicationCenter($$anchor, $$props) {
     set(activePath, null);
   }
   onMount(() => {
+    loadSite();
     reload();
     registerApi()({ maybeRefresh, show });
   });
@@ -46149,67 +47141,11 @@ function PublicationCenter($$anchor, $$props) {
   var div = root_175();
   var node = child(div);
   {
-    var consequent_1 = ($$anchor2) => {
-      var div_1 = root_130();
-      var div_2 = child(div_1);
-      var node_1 = child(div_2);
-      Icon(node_1, { name: "cloud-off" });
-      reset(div_2);
-      var h2 = sibling(div_2, 2);
-      var text_1 = child(h2, true);
-      reset(h2);
-      var p_1 = sibling(h2, 2);
-      var text_2 = child(p_1, true);
-      reset(p_1);
-      var div_3 = sibling(p_1, 2);
-      var button = child(div_3);
-      var node_2 = sibling(button, 2);
+    var consequent_7 = ($$anchor2) => {
+      var div_1 = root_414();
+      var node_1 = child(div_1);
       {
         var consequent = ($$anchor3) => {
-          var button_1 = root28();
-          event("click", button_1, function(...$$args) {
-            var _a7;
-            (_a7 = onOpenSettings()) == null ? void 0 : _a7.apply(this, $$args);
-          });
-          append($$anchor3, button_1);
-        };
-        if_block(node_2, ($$render) => {
-          if (get2(loadError), untrack(() => get2(loadError).cause !== "network")) $$render(consequent);
-        });
-      }
-      reset(div_3);
-      var details_1 = sibling(div_3, 2);
-      var pre = sibling(child(details_1), 2);
-      var text_3 = child(pre, true);
-      reset(pre);
-      var button_2 = sibling(pre, 2);
-      reset(details_1);
-      reset(div_1);
-      template_effect(() => {
-        set_text(text_1, (get2(loadError), untrack(() => get2(loadError).title)));
-        set_text(text_2, (get2(loadError), untrack(() => get2(loadError).body)));
-        set_text(text_3, (get2(loadError), untrack(() => get2(loadError).detail)));
-      });
-      event("click", button, reload);
-      event("click", button_2, copyLoadErrorDetails);
-      append($$anchor2, div_1);
-    };
-    var consequent_2 = ($$anchor2) => {
-      var div_4 = root_225();
-      var div_5 = child(div_4);
-      var node_3 = child(div_5);
-      Icon(node_3, { name: "loader" });
-      reset(div_5);
-      next(2);
-      reset(div_4);
-      append($$anchor2, div_4);
-    };
-    var alternate_4 = ($$anchor2) => {
-      var fragment = root_165();
-      var div_6 = first_child(fragment);
-      var node_4 = child(div_6);
-      {
-        var consequent_3 = ($$anchor3) => {
           Tutorial($$anchor3, {
             get visible() {
               return get2(tutorialVisible);
@@ -46220,85 +47156,85 @@ function PublicationCenter($$anchor, $$props) {
             $$legacy: true
           });
         };
+        if_block(node_1, ($$render) => {
+          if (get2(activeTab) === "notes") $$render(consequent);
+        });
+      }
+      var node_2 = sibling(node_1, 2);
+      {
+        var consequent_1 = ($$anchor3) => {
+          var div_2 = root28();
+          var div_3 = child(div_2);
+          var div_4 = child(div_3);
+          var node_3 = child(div_4);
+          Icon(node_3, { name: "house" });
+          next();
+          reset(div_4);
+          var button = sibling(div_4, 2);
+          reset(div_3);
+          next(2);
+          reset(div_2);
+          event("click", button, function(...$$args) {
+            var _a7;
+            (_a7 = onChooseHomePage()) == null ? void 0 : _a7.apply(this, $$args);
+          });
+          append($$anchor3, div_2);
+        };
+        if_block(node_2, ($$render) => {
+          if (get2(activeTab) === "notes" && get2(showHomePageBanner) && !get2(tutorialVisible)) $$render(consequent_1);
+        });
+      }
+      var node_4 = sibling(node_2, 2);
+      {
+        var consequent_2 = ($$anchor3) => {
+          var div_5 = root_130();
+          var div_6 = child(div_5);
+          var div_7 = child(div_6);
+          var text_1 = child(div_7);
+          reset(div_7);
+          var button_1 = sibling(div_7, 2);
+          reset(div_6);
+          var div_8 = sibling(div_6, 2);
+          var text_2 = child(div_8);
+          reset(div_8);
+          reset(div_5);
+          template_effect(() => {
+            var _a7, _b4;
+            set_text(text_1, `Publish branch "${(_a7 = (get2(missingBranch), untrack(() => get2(missingBranch).branch))) != null ? _a7 : ""}" not found`);
+            button_1.disabled = get2(refreshing);
+            set_text(text_2, `Showing what is on the default branch, "${(_b4 = (get2(missingBranch), untrack(() => get2(missingBranch).defaultBranch))) != null ? _b4 : ""}",
+						instead. Publishing is off until the branch exists:
+						create it on GitHub, or change the publish branch in the
+						plugin settings, then refresh.`);
+          });
+          event("click", button_1, refresh);
+          append($$anchor3, div_5);
+        };
         if_block(node_4, ($$render) => {
-          if (get2(activeTab) === "notes") $$render(consequent_3);
+          if (get2(missingBranch)) $$render(consequent_2);
         });
       }
       var node_5 = sibling(node_4, 2);
       {
         var consequent_4 = ($$anchor3) => {
-          var div_7 = root_320();
-          var div_8 = child(div_7);
-          var div_9 = child(div_8);
-          var node_6 = child(div_9);
-          Icon(node_6, { name: "house" });
-          next();
-          reset(div_9);
-          var button_3 = sibling(div_9, 2);
-          reset(div_8);
-          next(2);
-          reset(div_7);
-          event("click", button_3, function(...$$args) {
-            var _a7;
-            (_a7 = onChooseHomePage()) == null ? void 0 : _a7.apply(this, $$args);
-          });
-          append($$anchor3, div_7);
-        };
-        if_block(node_5, ($$render) => {
-          if (get2(activeTab) === "notes" && get2(showHomePageBanner) && !get2(tutorialVisible)) $$render(consequent_4);
-        });
-      }
-      var node_7 = sibling(node_5, 2);
-      {
-        var consequent_5 = ($$anchor3) => {
-          var div_10 = root_414();
+          var div_9 = root_225();
+          var div_10 = child(div_9);
           var div_11 = child(div_10);
-          var div_12 = child(div_11);
-          var text_4 = child(div_12);
-          reset(div_12);
-          var button_4 = sibling(div_12, 2);
+          var text_3 = child(div_11, true);
           reset(div_11);
-          var div_13 = sibling(div_11, 2);
-          var text_5 = child(div_13);
-          reset(div_13);
+          var button_2 = sibling(div_11, 2);
+          var node_6 = child(button_2);
+          Icon(node_6, { name: "x" });
+          reset(button_2);
           reset(div_10);
-          template_effect(() => {
-            var _a7, _b4;
-            set_text(text_4, `Publish branch "${(_a7 = (get2(missingBranch), untrack(() => get2(missingBranch).branch))) != null ? _a7 : ""}" not found`);
-            button_4.disabled = get2(refreshing);
-            set_text(text_5, `Showing what is on the default branch, "${(_b4 = (get2(missingBranch), untrack(() => get2(missingBranch).defaultBranch))) != null ? _b4 : ""}",
-						instead. Publishing is off until the branch exists:
-						create it on GitHub, or change the publish branch in the
-						plugin settings, then refresh.`);
-          });
-          event("click", button_4, refresh);
-          append($$anchor3, div_10);
-        };
-        if_block(node_7, ($$render) => {
-          if (get2(missingBranch)) $$render(consequent_5);
-        });
-      }
-      var node_8 = sibling(node_7, 2);
-      {
-        var consequent_7 = ($$anchor3) => {
-          var div_14 = root_59();
-          var div_15 = child(div_14);
-          var div_16 = child(div_15);
-          var text_6 = child(div_16, true);
-          reset(div_16);
-          var button_5 = sibling(div_16, 2);
-          var node_9 = child(button_5);
-          Icon(node_9, { name: "x" });
-          reset(button_5);
-          reset(div_15);
-          var div_17 = sibling(div_15, 2);
-          var node_10 = child(div_17);
+          var div_12 = sibling(div_10, 2);
+          var node_7 = child(div_12);
           {
-            var consequent_6 = ($$anchor4) => {
-              var text_7 = text();
+            var consequent_3 = ($$anchor4) => {
+              var text_4 = text();
               template_effect(() => {
                 var _a7, _b4;
-                return set_text(text_7, `Nothing was published. You've used ${(_a7 = (get2(limitError), untrack(() => {
+                return set_text(text_4, `Nothing was published. You've used ${(_a7 = (get2(limitError), untrack(() => {
                   var _a8;
                   return (_a8 = get2(limitError).buildsUsed) != null ? _a8 : 0;
                 }))) != null ? _a7 : ""} of ${(_b4 = (get2(limitError), untrack(() => {
@@ -46308,34 +47244,34 @@ function PublicationCenter($$anchor, $$props) {
 							month. They reset next month, or you can upgrade to Pro
 							for 1000 a month.`);
               });
-              append($$anchor4, text_7);
+              append($$anchor4, text_4);
             };
             var alternate = ($$anchor4) => {
-              var text_8 = text("Nothing was published. Remove some images or notes,\n							or upgrade for more storage.");
-              append($$anchor4, text_8);
+              var text_5 = text("Nothing was published. Remove some images or notes,\n							or upgrade for more storage.");
+              append($$anchor4, text_5);
             };
-            if_block(node_10, ($$render) => {
-              if (get2(limitError), untrack(() => get2(limitError).errorType === "build_limit_reached")) $$render(consequent_6);
+            if_block(node_7, ($$render) => {
+              if (get2(limitError), untrack(() => get2(limitError).errorType === "build_limit_reached")) $$render(consequent_3);
               else $$render(alternate, -1);
             });
           }
           next(2);
-          reset(div_17);
-          reset(div_14);
-          template_effect(() => set_text(text_6, (get2(limitError), untrack(() => get2(limitError).errorType === "build_limit_reached" ? "You've used this month's publishes" : "Your garden is out of storage"))));
-          event("click", button_5, () => set(limitError, null));
-          append($$anchor3, div_14);
+          reset(div_12);
+          reset(div_9);
+          template_effect(() => set_text(text_3, (get2(limitError), untrack(() => get2(limitError).errorType === "build_limit_reached" ? "You've used this month's publishes" : "Your garden is out of storage"))));
+          event("click", button_2, () => set(limitError, null));
+          append($$anchor3, div_9);
         };
-        if_block(node_8, ($$render) => {
-          if (get2(limitError)) $$render(consequent_7);
+        if_block(node_5, ($$render) => {
+          if (get2(limitError)) $$render(consequent_4);
         });
       }
-      var node_11 = sibling(node_8, 2);
+      var node_8 = sibling(node_5, 2);
       {
         let $0 = derived_safe_equal(() => get2(activeTab) !== "notes" || get2(tutorialVisible) || get2(showHomePageBanner));
         let $1 = derived_safe_equal(() => (get2(counts), untrack(() => get2(counts).changed > 0)));
         let $2 = derived_safe_equal(() => (get2(counts), untrack(() => get2(counts).published + get2(counts).changed + get2(counts).deleted === 0)));
-        Notices(node_11, {
+        Notices(node_8, {
           get problematicFiles() {
             return get2(problematicFiles);
           },
@@ -46353,399 +47289,458 @@ function PublicationCenter($$anchor, $$props) {
           }
         });
       }
-      var node_12 = sibling(node_11, 2);
+      var node_9 = sibling(node_8, 2);
       {
-        var consequent_9 = ($$anchor3) => {
-          var div_18 = root_69();
-          var div_19 = child(div_18);
-          var strong = child(div_19);
-          var node_13 = child(strong);
-          Icon(node_13, { name: "alert-circle" });
+        var consequent_6 = ($$anchor3) => {
+          var div_13 = root_320();
+          var div_14 = child(div_13);
+          var strong = child(div_14);
+          var node_10 = child(strong);
+          Icon(node_10, { name: "alert-circle" });
           next();
           reset(strong);
-          var div_20 = sibling(strong, 2);
-          var button_6 = child(div_20);
-          var button_7 = sibling(button_6, 2);
-          reset(div_20);
-          reset(div_19);
-          var div_21 = sibling(div_19, 2);
-          var node_14 = child(div_21);
+          var div_15 = sibling(strong, 2);
+          var button_3 = child(div_15);
+          var button_4 = sibling(button_3, 2);
+          reset(div_15);
+          reset(div_14);
+          var div_16 = sibling(div_14, 2);
+          var node_11 = child(div_16);
           {
-            var consequent_8 = ($$anchor4) => {
-              var text_9 = text();
+            var consequent_5 = ($$anchor4) => {
+              var text_6 = text();
               template_effect(() => {
                 var _a7;
-                return set_text(text_9, `Part of it went through: ${(_a7 = get2(publishPartial)) != null ? _a7 : ""}. Publish
+                return set_text(text_6, `Part of it went through: ${(_a7 = get2(publishPartial)) != null ? _a7 : ""}. Publish
 							again to finish the rest.`);
               });
-              append($$anchor4, text_9);
+              append($$anchor4, text_6);
             };
             var alternate_1 = ($$anchor4) => {
-              var text_10 = text("Nothing was lost \u2014 your notes are unchanged. Often\n							publishing again just works.");
-              append($$anchor4, text_10);
+              var text_7 = text("Nothing was lost \u2014 your notes are unchanged. Often\n							publishing again just works.");
+              append($$anchor4, text_7);
             };
-            if_block(node_14, ($$render) => {
-              if (get2(publishPartial)) $$render(consequent_8);
+            if_block(node_11, ($$render) => {
+              if (get2(publishPartial)) $$render(consequent_5);
               else $$render(alternate_1, -1);
             });
           }
-          var a = sibling(node_14, 2);
+          var a = sibling(node_11, 2);
           set_attribute2(a, "href", DISCORD_URL);
           next();
-          reset(div_21);
-          var details_2 = sibling(div_21, 2);
-          var pre_1 = sibling(child(details_2), 2);
-          var text_11 = child(pre_1, true);
-          reset(pre_1);
-          reset(details_2);
-          reset(div_18);
-          template_effect(() => set_text(text_11, get2(publishError)));
-          event("click", button_6, copyPublishErrorDetails);
-          event("click", button_7, () => set(publishError, null));
-          append($$anchor3, div_18);
+          reset(div_16);
+          var details_1 = sibling(div_16, 2);
+          var pre = sibling(child(details_1), 2);
+          var text_8 = child(pre, true);
+          reset(pre);
+          reset(details_1);
+          reset(div_13);
+          template_effect(() => set_text(text_8, get2(publishError)));
+          event("click", button_3, copyPublishErrorDetails);
+          event("click", button_4, () => set(publishError, null));
+          append($$anchor3, div_13);
         };
-        if_block(node_12, ($$render) => {
-          if (get2(publishError)) $$render(consequent_9);
+        if_block(node_9, ($$render) => {
+          if (get2(publishError)) $$render(consequent_6);
         });
       }
-      reset(div_6);
-      var div_22 = sibling(div_6, 2);
-      var button_8 = child(div_22);
-      let classes;
-      var node_15 = sibling(child(button_8));
-      {
-        var consequent_10 = ($$anchor3) => {
-          var fragment_4 = root_78();
-          var span = first_child(fragment_4);
-          var text_12 = child(span, true);
-          reset(span);
-          next();
-          template_effect(() => set_text(text_12, get2(actionableCount)));
-          append($$anchor3, fragment_4);
-        };
-        if_block(node_15, ($$render) => {
-          if (get2(actionableCount) > 0) $$render(consequent_10);
-        });
-      }
-      reset(button_8);
-      var button_9 = sibling(button_8, 2);
-      let classes_1;
-      var node_16 = sibling(child(button_9));
+      reset(div_1);
+      append($$anchor2, div_1);
+    };
+    if_block(node, ($$render) => {
+      if (get2(status)) $$render(consequent_7);
+    });
+  }
+  var div_17 = sibling(node, 2);
+  var button_5 = child(div_17);
+  let classes;
+  var node_12 = sibling(child(button_5));
+  {
+    var consequent_8 = ($$anchor2) => {
+      var fragment_3 = root_59();
+      var span = first_child(fragment_3);
+      var text_9 = child(span, true);
+      reset(span);
+      next();
+      template_effect(() => set_text(text_9, get2(actionableCount)));
+      append($$anchor2, fragment_3);
+    };
+    if_block(node_12, ($$render) => {
+      if (get2(actionableCount) > 0) $$render(consequent_8);
+    });
+  }
+  reset(button_5);
+  var button_6 = sibling(button_5, 2);
+  let classes_1;
+  var node_13 = sibling(child(button_6));
+  {
+    var consequent_9 = ($$anchor2) => {
+      var fragment_4 = root_69();
+      var span_1 = first_child(fragment_4);
+      var text_10 = child(span_1, true);
+      reset(span_1);
+      next();
+      template_effect(() => set_text(text_10, get2(siteCount)));
+      append($$anchor2, fragment_4);
+    };
+    if_block(node_13, ($$render) => {
+      if (get2(siteCount) > 0) $$render(consequent_9);
+    });
+  }
+  reset(button_6);
+  reset(div_17);
+  var node_14 = sibling(div_17, 2);
+  {
+    var consequent_10 = ($$anchor2) => {
+      var div_18 = root_78();
+      var node_15 = child(div_18);
+      SiteTab(node_15, {
+        get loading() {
+          return get2(siteLoading);
+        },
+        get error() {
+          return get2(siteError);
+        },
+        onRetry: loadSite,
+        get pluginId() {
+          return get2(sitePluginId);
+        },
+        get formVersion() {
+          return get2(siteFormVersion);
+        },
+        get active() {
+          return get2(siteSection);
+        },
+        set active($$value) {
+          set(siteSection, $$value);
+        },
+        $$legacy: true
+      });
+      reset(div_18);
+      append($$anchor2, div_18);
+    };
+    var consequent_12 = ($$anchor2) => {
+      var div_19 = root_97();
+      var div_20 = child(div_19);
+      var div_21 = child(div_20);
+      var node_16 = child(div_21);
+      Icon(node_16, { name: "cloud-off" });
+      reset(div_21);
+      var h2 = sibling(div_21, 2);
+      var text_11 = child(h2, true);
+      reset(h2);
+      var p_1 = sibling(h2, 2);
+      var text_12 = child(p_1, true);
+      reset(p_1);
+      var div_22 = sibling(p_1, 2);
+      var button_7 = child(div_22);
+      var node_17 = sibling(button_7, 2);
       {
         var consequent_11 = ($$anchor3) => {
-          var fragment_5 = root_87();
-          var span_1 = first_child(fragment_5);
-          var text_13 = child(span_1, true);
-          reset(span_1);
-          next();
-          template_effect(() => set_text(text_13, get2(siteCount)));
-          append($$anchor3, fragment_5);
+          var button_8 = root_87();
+          event("click", button_8, function(...$$args) {
+            var _a7;
+            (_a7 = onOpenSettings()) == null ? void 0 : _a7.apply(this, $$args);
+          });
+          append($$anchor3, button_8);
         };
-        if_block(node_16, ($$render) => {
-          if (get2(siteCount) > 0) $$render(consequent_11);
+        if_block(node_17, ($$render) => {
+          if (get2(loadError), untrack(() => get2(loadError).cause !== "network")) $$render(consequent_11);
         });
       }
-      reset(button_9);
       reset(div_22);
-      var node_17 = sibling(div_22, 2);
+      var details_2 = sibling(div_22, 2);
+      var pre_1 = sibling(child(details_2), 2);
+      var text_13 = child(pre_1, true);
+      reset(pre_1);
+      var button_9 = sibling(pre_1, 2);
+      reset(details_2);
+      reset(div_20);
+      reset(div_19);
+      template_effect(() => {
+        set_text(text_11, (get2(loadError), untrack(() => get2(loadError).title)));
+        set_text(text_12, (get2(loadError), untrack(() => get2(loadError).body)));
+        set_text(text_13, (get2(loadError), untrack(() => get2(loadError).detail)));
+      });
+      event("click", button_7, reload);
+      event("click", button_9, copyLoadErrorDetails);
+      append($$anchor2, div_19);
+    };
+    var consequent_13 = ($$anchor2) => {
+      var div_23 = root_106();
+      var div_24 = child(div_23);
+      var div_25 = child(div_24);
+      var node_18 = child(div_25);
+      Icon(node_18, { name: "loader" });
+      reset(div_25);
+      next(2);
+      reset(div_24);
+      reset(div_23);
+      append($$anchor2, div_23);
+    };
+    var alternate_3 = ($$anchor2) => {
+      var div_26 = root_165();
+      let classes_2;
+      var div_27 = child(div_26);
+      let classes_3;
+      var node_19 = child(div_27);
+      StatusFilters(node_19, {
+        get counts() {
+          return get2(counts);
+        },
+        get heldOut() {
+          return get2(heldOut);
+        },
+        get active() {
+          return get2(activeFilters);
+        },
+        $$events: { toggle: (e) => toggleFilter(e.detail.status) }
+      });
+      var node_20 = sibling(node_19, 2);
       {
-        var consequent_12 = ($$anchor3) => {
-          var div_23 = root_97();
-          var node_18 = child(div_23);
-          SiteTab(node_18, {
-            get loading() {
-              return get2(siteLoading);
-            },
-            get error() {
-              return get2(siteError);
-            },
-            onRetry: loadSite,
-            get pluginId() {
-              return get2(sitePluginId);
-            },
-            get formVersion() {
-              return get2(siteFormVersion);
-            },
-            get active() {
-              return get2(siteSection);
-            },
-            set active($$value) {
-              set(siteSection, $$value);
-            },
-            $$legacy: true
-          });
-          reset(div_23);
-          append($$anchor3, div_23);
-        };
-        var alternate_3 = ($$anchor3) => {
-          var div_24 = root_155();
-          let classes_2;
-          var div_25 = child(div_24);
-          let classes_3;
-          var node_19 = child(div_25);
-          StatusFilters(node_19, {
-            get counts() {
-              return get2(counts);
-            },
-            get heldOut() {
-              return get2(heldOut);
-            },
-            get active() {
-              return get2(activeFilters);
-            },
-            $$events: { toggle: (e) => toggleFilter(e.detail.status) }
-          });
-          var node_20 = sibling(node_19, 2);
+        var consequent_16 = ($$anchor3) => {
+          var fragment_5 = root_1210();
+          var node_21 = first_child(fragment_5);
           {
             var consequent_15 = ($$anchor4) => {
-              var fragment_6 = root_1112();
-              var node_21 = first_child(fragment_6);
+              var label = root_1112();
+              var input = child(label);
+              remove_input_defaults(input);
+              action(input, ($$node, $$action_arg) => {
+                var _a7;
+                return (_a7 = indeterminate) == null ? void 0 : _a7($$node, $$action_arg);
+              }, () => get2(someVisibleSelected));
+              effect(() => event("click", input, () => toggleSelection(get2(visiblePaths), !get2(allVisibleSelected))));
+              var span_2 = sibling(input, 4);
+              var node_22 = child(span_2);
               {
                 var consequent_14 = ($$anchor5) => {
-                  var label = root_106();
-                  var input = child(label);
-                  remove_input_defaults(input);
-                  action(input, ($$node, $$action_arg) => {
-                    var _a7;
-                    return (_a7 = indeterminate) == null ? void 0 : _a7($$node, $$action_arg);
-                  }, () => get2(someVisibleSelected));
-                  effect(() => event("click", input, () => toggleSelection(get2(visiblePaths), !get2(allVisibleSelected))));
-                  var span_2 = sibling(input, 4);
-                  var node_22 = child(span_2);
-                  {
-                    var consequent_13 = ($$anchor6) => {
-                      var text_14 = text("Updating\u2026 \xB7");
-                      append($$anchor6, text_14);
-                    };
-                    if_block(node_22, ($$render) => {
-                      if (get2(refreshing)) $$render(consequent_13);
-                    });
-                  }
-                  var text_15 = sibling(node_22);
-                  reset(span_2);
-                  reset(label);
-                  template_effect(() => {
-                    var _a7, _b4;
-                    set_checked(input, get2(allVisibleSelected));
-                    set_text(text_15, ` ${(_a7 = get2(visibleSelectedCount)) != null ? _a7 : ""} of ${(_b4 = (get2(visiblePaths), untrack(() => get2(visiblePaths).length))) != null ? _b4 : ""}
-									selected`);
-                  });
-                  append($$anchor5, label);
+                  var text_14 = text("Updating\u2026 \xB7");
+                  append($$anchor5, text_14);
                 };
-                if_block(node_21, ($$render) => {
-                  if (get2(visiblePaths), untrack(() => get2(visiblePaths).length > 0)) $$render(consequent_14);
+                if_block(node_22, ($$render) => {
+                  if (get2(refreshing)) $$render(consequent_14);
                 });
               }
-              var node_23 = sibling(node_21, 2);
-              FileTree(node_23, {
-                get node() {
-                  return get2(visibleTree);
-                },
-                get selected() {
-                  return get2(selected);
-                },
-                get activePath() {
-                  return get2(activePath);
-                },
-                $$events: {
-                  select: (e) => selectFile(e.detail.path),
-                  toggle: (e) => toggleSelection(e.detail.paths, e.detail.checked)
-                }
+              var text_15 = sibling(node_22);
+              reset(span_2);
+              reset(label);
+              template_effect(() => {
+                var _a7, _b4;
+                set_checked(input, get2(allVisibleSelected));
+                set_text(text_15, ` ${(_a7 = get2(visibleSelectedCount)) != null ? _a7 : ""} of ${(_b4 = (get2(visiblePaths), untrack(() => get2(visiblePaths).length))) != null ? _b4 : ""}
+								selected`);
               });
-              append($$anchor4, fragment_6);
+              append($$anchor4, label);
             };
-            var consequent_17 = ($$anchor4) => {
-              var div_26 = root_135();
-              var node_24 = sibling(child(div_26), 4);
-              {
-                var consequent_16 = ($$anchor5) => {
-                  var button_10 = root_1210();
-                  event("click", button_10, () => showFilters(["published"]));
-                  append($$anchor5, button_10);
-                };
-                var d = user_derived(() => (get2(counts), get2(activeFilters), untrack(() => get2(counts).published > 0 && !get2(activeFilters).has("published"))));
-                if_block(node_24, ($$render) => {
-                  if (get2(d)) $$render(consequent_16);
-                });
-              }
-              reset(div_26);
-              append($$anchor4, div_26);
-            };
-            var alternate_2 = ($$anchor4) => {
-              var div_27 = root_145();
-              var button_11 = sibling(child(div_27), 2);
-              reset(div_27);
-              event("click", button_11, () => showFilters(["changed", "new", "deleted"]));
-              append($$anchor4, div_27);
-            };
-            if_block(node_20, ($$render) => {
-              if (get2(visibleTree), untrack(() => {
-                var _a7;
-                return ((_a7 = get2(visibleTree).children) != null ? _a7 : []).length > 0;
-              })) $$render(consequent_15);
-              else if (get2(actionableCount) === 0) $$render(consequent_17, 1);
-              else $$render(alternate_2, -1);
+            if_block(node_21, ($$render) => {
+              if (get2(visiblePaths), untrack(() => get2(visiblePaths).length > 0)) $$render(consequent_15);
             });
           }
-          reset(div_25);
-          var div_28 = sibling(div_25, 2);
-          var node_25 = child(div_28);
+          var node_23 = sibling(node_21, 2);
+          FileTree(node_23, {
+            get node() {
+              return get2(visibleTree);
+            },
+            get selected() {
+              return get2(selected);
+            },
+            get activePath() {
+              return get2(activePath);
+            },
+            $$events: {
+              select: (e) => selectFile(e.detail.path),
+              toggle: (e) => toggleSelection(e.detail.paths, e.detail.checked)
+            }
+          });
+          append($$anchor3, fragment_5);
+        };
+        var consequent_18 = ($$anchor3) => {
+          var div_28 = root_145();
+          var node_24 = sibling(child(div_28), 4);
           {
-            let $0 = derived_safe_equal(() => (get2(activeFile), untrack(() => {
-              var _a7, _b4;
-              return (_b4 = (_a7 = get2(activeFile)) == null ? void 0 : _a7.status) != null ? _b4 : null;
-            })));
-            let $1 = derived_safe_equal(() => (get2(activeFile), untrack(() => {
-              var _a7;
-              return ((_a7 = get2(activeFile)) == null ? void 0 : _a7.status) === "deleted" ? removalReason(get2(activeFile).path) : null;
-            })));
-            DiffPane(node_25, {
-              get path() {
-                return get2(activePath);
-              },
-              get status() {
-                return get2($0);
-              },
-              get data() {
-                return get2(diffData);
-              },
-              get loading() {
-                return get2(diffLoading);
-              },
-              get mode() {
-                return get2(diffMode);
-              },
-              get plan() {
-                return get2(planView);
-              },
-              get removal() {
-                return get2($1);
-              },
-              $$events: {
-                select: (e) => selectFile(e.detail.path),
-                site: () => set(activeTab, "site"),
-                setMode: (e) => setMode(e.detail.mode),
-                open: (e) => openFile()(e.detail.path),
-                close: closeDiff
-              }
+            var consequent_17 = ($$anchor4) => {
+              var button_10 = root_135();
+              event("click", button_10, () => showFilters(["published"]));
+              append($$anchor4, button_10);
+            };
+            var d = user_derived(() => (get2(counts), get2(activeFilters), untrack(() => get2(counts).published > 0 && !get2(activeFilters).has("published"))));
+            if_block(node_24, ($$render) => {
+              if (get2(d)) $$render(consequent_17);
             });
           }
           reset(div_28);
-          reset(div_24);
-          template_effect(() => {
-            classes_2 = set_class(div_24, 1, "dg-pc-layout svelte-g0az0q", null, classes_2, {
-              "dg-pc-has-file": get2(activePath) !== null,
-              "dg-pc-quiet": get2(activePath) === null && get2(actionableCount) === 0 && get2(siteReady).length === 0
-            });
-            classes_3 = set_class(div_25, 1, "dg-pc-tree-pane svelte-g0az0q", null, classes_3, { "is-busy": get2(publishing) });
-            div_25.inert = get2(publishing);
-          });
-          append($$anchor3, div_24);
+          append($$anchor3, div_28);
         };
-        if_block(node_17, ($$render) => {
-          if (get2(activeTab) === "site") $$render(consequent_12);
-          else $$render(alternate_3, -1);
+        var alternate_2 = ($$anchor3) => {
+          var div_29 = root_155();
+          var button_11 = sibling(child(div_29), 2);
+          reset(div_29);
+          event("click", button_11, () => showFilters(["changed", "new", "deleted"]));
+          append($$anchor3, div_29);
+        };
+        if_block(node_20, ($$render) => {
+          if (get2(visibleTree), untrack(() => {
+            var _a7;
+            return ((_a7 = get2(visibleTree).children) != null ? _a7 : []).length > 0;
+          })) $$render(consequent_16);
+          else if (get2(actionableCount) === 0) $$render(consequent_18, 1);
+          else $$render(alternate_2, -1);
         });
       }
-      var node_26 = sibling(node_17, 2);
+      reset(div_27);
+      var div_30 = sibling(div_27, 2);
+      var node_25 = child(div_30);
       {
-        var consequent_18 = ($$anchor3) => {
-          {
-            let $0 = derived_safe_equal(() => (deep_read_state(settings()), untrack(() => settings().forestrySettings.baseUrl || null)));
-            let $1 = derived_safe_equal(() => (deep_read_state(settings()), untrack(() => settings().forestrySettings.forestryPageName || null)));
-            RecentBuilds($$anchor3, {
-              get tracker() {
-                return siteUpdateTracker();
-              },
-              get siteUrl() {
-                return get2($0);
-              },
-              get pageName() {
-                return get2($1);
-              },
-              findNote: findVaultNote,
-              get openFile() {
-                return openFile();
-              },
-              get chooseHomePage() {
-                return onChooseHomePage();
-              }
-            });
-          }
-        };
-        if_block(node_26, ($$render) => {
-          if (siteUpdateTracker()) $$render(consequent_18);
-        });
-      }
-      var node_27 = sibling(node_26, 2);
-      {
-        let $0 = derived_safe_equal(() => (get2(siteCount), get2(siteReady), untrack(() => get2(siteCount) > get2(siteReady).length ? "Theme and Light or dark don't match yet, so neither is published." : null)));
-        let $1 = derived_safe_equal(() => get2(publishError) !== null);
-        let $2 = derived_safe_equal(() => (deep_read_state(describeRemovalShare), get2(plan), get2(liveNoteCount), untrack(() => describeRemovalShare(get2(plan).notesToDelete.length, get2(liveNoteCount)))));
-        let $3 = derived_safe_equal(() => (get2(isForestry), deep_read_state(settings()), untrack(() => (get2(isForestry) ? settings().forestrySettings.baseUrl : settings().gardenBaseUrl) || null)));
-        let $4 = derived_safe_equal(() => get2(missingBranch) ? "Publishing is off until the publish branch exists." : get2(outOfPublishes) ? get2(outOfPublishesReason) : null);
-        let $5 = derived_safe_equal(() => get2(buildRunning) ? "Publishing now replaces the build in progress." : null);
-        PublishBar(node_27, {
-          get summary() {
-            return get2(summary);
+        let $0 = derived_safe_equal(() => (get2(activeFile), untrack(() => {
+          var _a7, _b4;
+          return (_b4 = (_a7 = get2(activeFile)) == null ? void 0 : _a7.status) != null ? _b4 : null;
+        })));
+        let $1 = derived_safe_equal(() => (get2(activeFile), untrack(() => {
+          var _a7;
+          return ((_a7 = get2(activeFile)) == null ? void 0 : _a7.status) === "deleted" ? removalReason(get2(activeFile).path) : null;
+        })));
+        DiffPane(node_25, {
+          get path() {
+            return get2(activePath);
           },
-          get hiddenSelectedCount() {
-            return get2(hiddenSelectedCount);
-          },
-          get siteHeldReason() {
+          get status() {
             return get2($0);
           },
-          get publishing() {
-            return get2(publishing);
+          get data() {
+            return get2(diffData);
           },
-          get progress() {
-            return get2(progress);
+          get loading() {
+            return get2(diffLoading);
           },
-          get result() {
-            return get2(resultText);
+          get mode() {
+            return get2(diffMode);
           },
-          get failed() {
+          get plan() {
+            return get2(planView);
+          },
+          get removal() {
             return get2($1);
           },
-          removalReason,
-          get removalShare() {
-            return get2($2);
-          },
-          get siteUrl() {
-            return get2($3);
-          },
-          get blockedReason() {
-            return get2($4);
-          },
-          get notice() {
-            return get2($5);
-          },
           $$events: {
-            dismissResult: () => set(lastResult, null),
-            showHidden: () => showFilters(Object.keys(get2(heldOut)).filter((s2) => get2(heldOut)[s2] > 0)),
-            publish: publishSelected,
-            refresh
+            select: (e) => selectFile(e.detail.path),
+            site: () => set(activeTab, "site"),
+            setMode: (e) => setMode(e.detail.mode),
+            open: (e) => openFile()(e.detail.path),
+            close: closeDiff
           }
         });
       }
+      reset(div_30);
+      reset(div_26);
       template_effect(() => {
-        classes = set_class(button_8, 1, "dg-pc-tab svelte-g0az0q", null, classes, { "is-active": get2(activeTab) === "notes" });
-        set_attribute2(button_8, "aria-selected", get2(activeTab) === "notes");
-        classes_1 = set_class(button_9, 1, "dg-pc-tab svelte-g0az0q", null, classes_1, { "is-active": get2(activeTab) === "site" });
-        set_attribute2(button_9, "aria-selected", get2(activeTab) === "site");
+        classes_2 = set_class(div_26, 1, "dg-pc-layout svelte-g0az0q", null, classes_2, {
+          "dg-pc-has-file": get2(activePath) !== null,
+          "dg-pc-quiet": get2(activePath) === null && get2(actionableCount) === 0 && get2(siteReady).length === 0
+        });
+        classes_3 = set_class(div_27, 1, "dg-pc-tree-pane svelte-g0az0q", null, classes_3, { "is-busy": get2(publishing) });
+        div_27.inert = get2(publishing);
       });
-      event("click", button_8, () => set(activeTab, "notes"));
-      event("click", button_9, () => set(activeTab, "site"));
-      append($$anchor2, fragment);
+      append($$anchor2, div_26);
     };
-    if_block(node, ($$render) => {
-      if (get2(loadError)) $$render(consequent_1);
-      else if (!get2(status)) $$render(consequent_2, 1);
-      else $$render(alternate_4, -1);
+    if_block(node_14, ($$render) => {
+      if (get2(activeTab) === "site") $$render(consequent_10);
+      else if (get2(loadError)) $$render(consequent_12, 1);
+      else if (!get2(status)) $$render(consequent_13, 2);
+      else $$render(alternate_3, -1);
+    });
+  }
+  var node_26 = sibling(node_14, 2);
+  {
+    var consequent_19 = ($$anchor2) => {
+      {
+        let $0 = derived_safe_equal(() => (deep_read_state(settings()), untrack(() => settings().forestrySettings.baseUrl || null)));
+        let $1 = derived_safe_equal(() => (deep_read_state(settings()), untrack(() => settings().forestrySettings.forestryPageName || null)));
+        RecentBuilds($$anchor2, {
+          get tracker() {
+            return siteUpdateTracker();
+          },
+          get siteUrl() {
+            return get2($0);
+          },
+          get pageName() {
+            return get2($1);
+          },
+          findNote: findVaultNote,
+          get openFile() {
+            return openFile();
+          },
+          get chooseHomePage() {
+            return onChooseHomePage();
+          }
+        });
+      }
+    };
+    if_block(node_26, ($$render) => {
+      if (siteUpdateTracker()) $$render(consequent_19);
+    });
+  }
+  var node_27 = sibling(node_26, 2);
+  {
+    let $0 = derived_safe_equal(() => (get2(siteCount), get2(siteReady), untrack(() => get2(siteCount) > get2(siteReady).length ? "Theme and Light or dark don't match yet, so neither is published." : null)));
+    let $1 = derived_safe_equal(() => get2(publishError) !== null);
+    let $2 = derived_safe_equal(() => (deep_read_state(describeRemovalShare), get2(plan), get2(liveNoteCount), untrack(() => describeRemovalShare(get2(plan).notesToDelete.length, get2(liveNoteCount)))));
+    let $3 = derived_safe_equal(() => (get2(isForestry), deep_read_state(settings()), untrack(() => (get2(isForestry) ? settings().forestrySettings.baseUrl : settings().gardenBaseUrl) || null)));
+    let $4 = derived_safe_equal(() => get2(loadError) ? "Publishing is off until your notes load." : !get2(status) ? "Checking what's ready to publish\u2026" : get2(missingBranch) ? "Publishing is off until the publish branch exists." : get2(outOfPublishes) ? get2(outOfPublishesReason) : null);
+    let $5 = derived_safe_equal(() => get2(buildRunning) ? "Publishing now replaces the build in progress." : null);
+    PublishBar(node_27, {
+      get summary() {
+        return get2(summary);
+      },
+      get hiddenSelectedCount() {
+        return get2(hiddenSelectedCount);
+      },
+      get siteHeldReason() {
+        return get2($0);
+      },
+      get publishing() {
+        return get2(publishing);
+      },
+      get progress() {
+        return get2(progress);
+      },
+      get result() {
+        return get2(resultText);
+      },
+      get failed() {
+        return get2($1);
+      },
+      removalReason,
+      get removalShare() {
+        return get2($2);
+      },
+      get siteUrl() {
+        return get2($3);
+      },
+      get blockedReason() {
+        return get2($4);
+      },
+      get notice() {
+        return get2($5);
+      },
+      $$events: {
+        dismissResult: () => set(lastResult, null),
+        showHidden: () => showFilters(Object.keys(get2(heldOut)).filter((s2) => get2(heldOut)[s2] > 0)),
+        publish: publishSelected,
+        refresh
+      }
     });
   }
   reset(div);
   bind_this(div, ($$value) => set(rootEl2, $$value), () => get2(rootEl2));
+  template_effect(() => {
+    classes = set_class(button_5, 1, "dg-pc-tab svelte-g0az0q", null, classes, { "is-active": get2(activeTab) === "notes" });
+    set_attribute2(button_5, "aria-selected", get2(activeTab) === "notes");
+    classes_1 = set_class(button_6, 1, "dg-pc-tab svelte-g0az0q", null, classes_1, { "is-active": get2(activeTab) === "site" });
+    set_attribute2(button_6, "aria-selected", get2(activeTab) === "site");
+  });
+  event("click", button_5, () => set(activeTab, "notes"));
+  event("click", button_6, () => set(activeTab, "site"));
   append($$anchor, div);
   pop();
   $$cleanup();
@@ -47222,6 +48217,12 @@ var SiteUpdateTracker = class {
   }
 };
 
+// src/forestry/siteTrackerSync.ts
+function siteTrackerNeedsRebuild(state2) {
+  if (!state2.enabled) return state2.hasTracker;
+  return !state2.hasTracker || state2.trackerApiKey !== state2.apiKey;
+}
+
 // src/forestry/connectWithCode.ts
 function gardenLabel(connection) {
   return connection.baseUrl || connection.pageName;
@@ -47564,7 +48565,7 @@ var DigitalGarden = class extends import_obsidian37.Plugin {
       setDebugLogContext(`v${this.appVersion}`);
       console.log("Initializing DigitalGarden plugin v" + this.appVersion);
       yield this.loadSettings();
-      this.settings.logLevel && import_js_logger17.default.setLevel(this.settings.logLevel);
+      if (this.settings.logLevel) import_js_logger17.default.setLevel(this.settings.logLevel);
       import_js_logger17.default.info(
         "Digital garden log level set to " + import_js_logger17.default.getLevel().name
       );
@@ -47630,7 +48631,12 @@ var DigitalGarden = class extends import_obsidian37.Plugin {
   syncSiteUpdateTracker() {
     const apiKey = this.settings.forestrySettings.apiKey;
     const enabled = this.settings.publishPlatform === "ForestryMd" /* ForestryMd */ && !!apiKey;
-    if (enabled && this.siteUpdateTracker && this.siteTrackerApiKey === apiKey) {
+    if (!siteTrackerNeedsRebuild({
+      enabled,
+      hasTracker: this.siteUpdateTracker !== null,
+      trackerApiKey: this.siteTrackerApiKey,
+      apiKey
+    })) {
       return;
     }
     this.teardownSiteUpdateTracker();

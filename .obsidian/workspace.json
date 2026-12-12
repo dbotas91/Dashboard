@@ -142,7 +142,7 @@
             }
           },
           {
-            "id": "3489b76615d19f3f",
+            "id": "55a7a3f17a13f3f4",
             "type": "leaf",
             "state": {
               "type": "hearth-home-view",
@@ -176,6 +176,20 @@
             }
           },
           {
+            "id": "81ada27c6f88cf93",
+            "type": "leaf",
+            "state": {
+              "type": "webviewer",
+              "state": {
+                "url": "https://iqc.pt/administrator/index.php?option=com_content&view=article&layout=edit",
+                "title": "IQC - Administração",
+                "mode": "webview"
+              },
+              "icon": "globe-2",
+              "title": "IQC - Administração"
+            }
+          },
+          {
             "id": "7fa29687d32e9cbc",
             "type": "leaf",
             "state": {
@@ -190,21 +204,35 @@
             }
           },
           {
-            "id": "81ada27c6f88cf93",
+            "id": "ce1c3c73d378aff1",
+            "type": "leaf",
+            "state": {
+              "type": "split-diff-view",
+              "state": {
+                "aFile": "06 - DAILY-WEEKLY TASKS/Ceia e ED - 06-12-2026.md",
+                "bFile": "06 - DAILY-WEEKLY TASKS/Ceia e ED - 06-12-2026.md",
+                "aRef": ""
+              },
+              "icon": "diff",
+              "title": "Diff: Ceia e ED - 06-12-2026  (Working Tree)"
+            }
+          },
+          {
+            "id": "cc0519741277f143",
             "type": "leaf",
             "state": {
               "type": "webviewer",
               "state": {
-                "url": "https://iqc.pt/administrator/index.php?option=com_content&view=article&layout=edit",
-                "title": "Artigos — Novo - IQC - Administração",
+                "url": "https://www.biblegateway.com/passage/?search=salmo%20101&version=ARC",
+                "title": "Salmo 101 ARC - Davi promete a Deus andar perante ele - Bible Gateway",
                 "mode": "webview"
               },
               "icon": "globe-2",
-              "title": "Artigos — Novo - IQC - Administração"
+              "title": "Salmo 101 ARC - Davi promete a Deus andar perante ele - Bible Gateway"
             }
           }
         ],
-        "currentTab": 6
+        "currentTab": 11
       }
     ],
     "direction": "vertical"
@@ -273,7 +301,8 @@
       }
     ],
     "direction": "horizontal",
-    "width": 252.20001220703125
+    "width": 252.20001220703125,
+    "collapsed": true
   },
   "right": {
     "id": "a359acdbbd8fb8e7",
@@ -476,17 +505,18 @@
       "obsidian-git:Open Git source control": false
     }
   },
-  "active": "5d2197f694dbb7ef",
+  "active": "ce1c3c73d378aff1",
   "lastOpenFiles": [
+    "06 - DAILY-WEEKLY TASKS/Ceia e ED - 13-12-2026.md",
+    "04 - RESOURCES MATERIAL (PARA ZETTEL)/Bookmarks Web/“Preso por ter cão e preso por não ter”, origem e significado - Mitologia em Português.md",
     "06 - DAILY-WEEKLY TASKS/Ceia e ED - 06-12-2026.md",
+    "07 - INDEXES/Ceia do Senhor, Oração e Estudo Bíblico.md",
     "06 - DAILY-WEEKLY TASKS/Ceia e ED - 15-11-2026.md",
     "10 - TAGS/2026-12.md",
-    "04 - RESOURCES MATERIAL (PARA ZETTEL)/Bookmarks Web/“Preso por ter cão e preso por não ter”, origem e significado - Mitologia em Português.md",
     "01 - PROJECTS (PARA)/IQC Maintenance/guia-tmux-completo.md",
     "11 - TEMPLATES/Estudos Bíblicos.md",
     "11 - TEMPLATES/Rascunhos.md",
     "05 - MAIN NOTES (PERMANENT ZETTEL)/O que te acontece quando morreres.md",
-    "07 - INDEXES/Ceia do Senhor, Oração e Estudo Bíblico.md",
     "03 - ROUGH NOTES (FLEETING ZETTEL)/Sem título.md",
     "01 - PROJECTS (PARA)/IQC Maintenance/guia-joomla-docker.md",
     "01 - PROJECTS (PARA)/IQC Maintenance/Guia de atualização do Joomla no ambiente local.md",
@@ -508,7 +538,6 @@
     "05 - MAIN NOTES (PERMANENT ZETTEL)/Email learning and certification plan.md",
     "03 - ROUGH NOTES (FLEETING ZETTEL)/Meta's Crime Empire.md",
     "01 - PROJECTS (PARA)/IQC Maintenance/catalogo_playlist_PLKunsVYqLCvc_todos_por_mes.md",
-    "01 - PROJECTS (PARA)/IQC Maintenance/catalogo_iqcmultimedia_todos_por_mes.md",
     "04 - RESOURCES MATERIAL (PARA ZETTEL)/Articles/Dario Amodei's Predictions About AI Replacing Programming Work",
     "04 - RESOURCES MATERIAL (PARA ZETTEL)/Elearning/Mestrado",
     "04 - RESOURCES MATERIAL (PARA ZETTEL)/Bookmarks Web",
