@@ -242,17 +242,17 @@
             }
           },
           {
-            "id": "252ac06b31c99e2b",
+            "id": "73091933e014893f",
             "type": "leaf",
             "state": {
               "type": "split-diff-view",
               "state": {
-                "aFile": ".obsidian/plugins/digitalgarden/data.json",
-                "bFile": ".obsidian/plugins/digitalgarden/data.json",
+                "aFile": ".obsidian/workspace.json",
+                "bFile": ".obsidian/workspace.json",
                 "aRef": ""
               },
               "icon": "diff",
-              "title": "Diff: data.json  (Working Tree)"
+              "title": "Diff: workspace.json  (Working Tree)"
             }
           }
         ],
@@ -529,7 +529,7 @@
       "obsidian-git:Open Git source control": false
     }
   },
-  "active": "252ac06b31c99e2b",
+  "active": "73091933e014893f",
   "lastOpenFiles": [
     "06 - DAILY-WEEKLY TASKS/Ceia e ED - 13-12-2026.md",
     "04 - RESOURCES MATERIAL (PARA ZETTEL)/Bookmarks Web/“Preso por ter cão e preso por não ter”, origem e significado - Mitologia em Português.md",
