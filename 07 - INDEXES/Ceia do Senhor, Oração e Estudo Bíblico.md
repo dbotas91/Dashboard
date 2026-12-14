@@ -57,6 +57,7 @@ Estão organizados por ano-mês com referências às Tags.
 - [[Ceia e ED - 20-09-2026]]
 - [[Ceia e ED - 15-11-2026]]
 - [[Ceia e ED - 06-12-2026]]
+- [[Ceia e ED - 13-12-2026]]
 
 ## 2025
 ### Tags (Por ano-mês)

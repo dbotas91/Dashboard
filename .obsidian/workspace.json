@@ -233,30 +233,16 @@
             "state": {
               "type": "webviewer",
               "state": {
-                "url": "https://www.biblegateway.com/passage/?search=salmo%20101&version=ARC",
-                "title": "Salmo 101 ARC - Davi promete a Deus andar perante ele - Bible Gateway",
+                "url": "https://notas-dario.vercel.app/07-indexes/ceia-do-senhor-oracao-e-estudo-biblico/",
+                "title": "Ceia do Senhor, Oração e Estudo Bíblico",
                 "mode": "webview"
               },
               "icon": "globe-2",
-              "title": "Salmo 101 ARC - Davi promete a Deus andar perante ele - Bible Gateway"
-            }
-          },
-          {
-            "id": "73091933e014893f",
-            "type": "leaf",
-            "state": {
-              "type": "split-diff-view",
-              "state": {
-                "aFile": ".obsidian/workspace.json",
-                "bFile": ".obsidian/workspace.json",
-                "aRef": ""
-              },
-              "icon": "diff",
-              "title": "Diff: workspace.json  (Working Tree)"
+              "title": "Ceia do Senhor, Oração e Estudo Bíblico"
             }
           }
         ],
-        "currentTab": 13
+        "currentTab": 12
       }
     ],
     "direction": "vertical"
@@ -325,8 +311,7 @@
       }
     ],
     "direction": "horizontal",
-    "width": 252.20001220703125,
-    "collapsed": true
+    "width": 252.20001220703125
   },
   "right": {
     "id": "a359acdbbd8fb8e7",
@@ -498,7 +483,8 @@
               "title": "Adult"
             }
           }
-        ]
+        ],
+        "currentTab": 1
       }
     ],
     "direction": "horizontal",
@@ -529,12 +515,13 @@
       "obsidian-git:Open Git source control": false
     }
   },
-  "active": "73091933e014893f",
+  "active": "cc0519741277f143",
   "lastOpenFiles": [
     "06 - DAILY-WEEKLY TASKS/Ceia e ED - 13-12-2026.md",
+    "09 - STATUS NOTES/Adult.md",
+    "07 - INDEXES/Ceia do Senhor, Oração e Estudo Bíblico.md",
     "04 - RESOURCES MATERIAL (PARA ZETTEL)/Bookmarks Web/“Preso por ter cão e preso por não ter”, origem e significado - Mitologia em Português.md",
     "06 - DAILY-WEEKLY TASKS/Ceia e ED - 06-12-2026.md",
-    "07 - INDEXES/Ceia do Senhor, Oração e Estudo Bíblico.md",
     "06 - DAILY-WEEKLY TASKS/Ceia e ED - 15-11-2026.md",
     "10 - TAGS/2026-12.md",
     "01 - PROJECTS (PARA)/IQC Maintenance/guia-tmux-completo.md",
@@ -544,7 +531,6 @@
     "03 - ROUGH NOTES (FLEETING ZETTEL)/Sem título.md",
     "01 - PROJECTS (PARA)/IQC Maintenance/guia-joomla-docker.md",
     "01 - PROJECTS (PARA)/IQC Maintenance/Guia de atualização do Joomla no ambiente local.md",
-    "09 - STATUS NOTES/Adult.md",
     "11 - TEMPLATES/Meeting Notes.md",
     "11 - TEMPLATES/Message Note.md",
     "11 - TEMPLATES/Index Note.md",
