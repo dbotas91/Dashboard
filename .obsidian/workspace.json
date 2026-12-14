@@ -207,14 +207,24 @@
             "id": "ce1c3c73d378aff1",
             "type": "leaf",
             "state": {
-              "type": "split-diff-view",
+              "type": "markdown",
               "state": {
-                "aFile": "06 - DAILY-WEEKLY TASKS/Ceia e ED - 06-12-2026.md",
-                "bFile": "06 - DAILY-WEEKLY TASKS/Ceia e ED - 06-12-2026.md",
-                "aRef": ""
+                "file": "06 - DAILY-WEEKLY TASKS/Ceia e ED - 13-12-2026.md",
+                "mode": "source",
+                "source": false,
+                "backlinks": true,
+                "backlinkOpts": {
+                  "collapseAll": false,
+                  "extraContext": false,
+                  "sortOrder": "alphabetical",
+                  "showSearch": false,
+                  "searchQuery": "",
+                  "backlinkCollapsed": false,
+                  "unlinkedCollapsed": true
+                }
               },
-              "icon": "diff",
-              "title": "Diff: Ceia e ED - 06-12-2026  (Working Tree)"
+              "icon": "lucide-file",
+              "title": "Ceia e ED - 13-12-2026"
             }
           },
           {
@@ -230,9 +240,23 @@
               "icon": "globe-2",
               "title": "Salmo 101 ARC - Davi promete a Deus andar perante ele - Bible Gateway"
             }
+          },
+          {
+            "id": "252ac06b31c99e2b",
+            "type": "leaf",
+            "state": {
+              "type": "split-diff-view",
+              "state": {
+                "aFile": ".obsidian/plugins/digitalgarden/data.json",
+                "bFile": ".obsidian/plugins/digitalgarden/data.json",
+                "aRef": ""
+              },
+              "icon": "diff",
+              "title": "Diff: data.json  (Working Tree)"
+            }
           }
         ],
-        "currentTab": 11
+        "currentTab": 13
       }
     ],
     "direction": "vertical"
@@ -505,7 +529,7 @@
       "obsidian-git:Open Git source control": false
     }
   },
-  "active": "ce1c3c73d378aff1",
+  "active": "252ac06b31c99e2b",
   "lastOpenFiles": [
     "06 - DAILY-WEEKLY TASKS/Ceia e ED - 13-12-2026.md",
     "04 - RESOURCES MATERIAL (PARA ZETTEL)/Bookmarks Web/“Preso por ter cão e preso por não ter”, origem e significado - Mitologia em Português.md",
