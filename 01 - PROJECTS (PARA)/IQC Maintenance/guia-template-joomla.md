@@ -125,6 +125,48 @@ O `index.php` concentra a estrutura. Pontos úteis:
 - Hero da página inicial: aparece quando `$isHome && $showHero` e mostra até 4 filhos diretos do item de menu ativo.
 - Rodapé: usa a posição `footer`. Se estiver vazia, mostra o logótipo e a tagline.
 
+### Página inicial: número de artigos
+
+A página inicial é um item de menu com **Blog Layout**. O template não decide quantos artigos aparecem; isso vem do item de menu.
+
+Configuração usada hoje (home, item de menu `Portão`):
+
+| Opção | Valor |
+| --- | --- |
+| Leading Articles | 1 (o artigo do dia) |
+| Intro Articles | 3 |
+| Columns | 3 |
+| Links | 0 |
+| Pagination | 2 (mostrar) |
+
+Resultado: 1 artigo em destaque, 3 artigos em grelha de 3 colunas, e no fim a navegação para artigos anteriores.
+
+Para mudar o número de artigos:
+
+1. **Menus → Main Menu → Portão**.
+2. Aba **Blog Layout**.
+3. Muda **Intro Articles** (e **Columns**, se quiseres menos colunas).
+4. Grava.
+
+Se alterares só na base de dados, é a coluna `num_intro_articles` da tabela `#__menu` (prefixo `fzvai_`), no registo do item de menu.
+
+### Barra lateral: ordem dos módulos
+
+Os módulos laterais ficam todos na posição `sidebar`. A ordem de cima para baixo segue o campo `ordering` de cada módulo.
+
+Ordem atual na página inicial:
+
+1. **Últimos Artigos** (`mod_articles_latest`, id 107)
+2. **Eventos** (`mod_custom`, id 113)
+
+Para trocar a ordem:
+
+1. **Conteúdo → Módulos**.
+2. Filtra por posição `sidebar`.
+3. Usa as setas de ordem na coluna **Ordem**.
+
+Equivalente em base de dados: trocar os valores de `ordering` dos dois módulos na tabela `#__modules`. Depois, limpa o cache do Joomla.
+
 ### Alterar estilos
 
 Segue a ordem das secções do CSS. Evita adicionar regras fora da secção correspondente. Usa as variáveis de `:root` em vez de cores fixas.
@@ -146,7 +188,9 @@ Os overrides em `html/` copiam layouts do Joomla. Depois de uma atualização gr
 3. Abre o menu: pesquisa no topo, itens na ordem original, submenus a abrir/fechar.
 4. Confirma que a pesquisa ocupa toda a largura do menu.
 5. Fecha o menu com `Escape` e ao clicar num link.
-6. Testa um artigo: barra de progresso e tempo de leitura.
+6. Na página inicial, confirma 1 artigo em destaque, 3 artigos em grelha e a paginação no fim.
+7. Na barra lateral, confirma que `Últimos Artigos` aparece acima de `Eventos`.
+8. Testa um artigo: barra de progresso e tempo de leitura.
 
 ---
 
@@ -198,7 +242,7 @@ O template só mostra os blocos cujas posições tenham módulos publicados.
 | `search` | `mod_finder` | Pesquisa. Pode ativar sugestões automáticas (Awesomplete). |
 | `breadcrumbs` | `mod_breadcrumbs` | Opcional. |
 | `footer` | Módulos de rodapé | Opcional. Sem módulos, o rodapé mostra o logótipo e a tagline. |
-| `sidebar` | Módulos laterais | Opcional. Ativa o layout com barra lateral. |
+| `sidebar` | Módulos laterais | Opcional. Ativa o layout com barra lateral. A ordem dos módulos segue o `ordering`. No site: `Últimos Artigos` e depois `Eventos`. |
 | `hero` | Módulos do hero | Opcional. |
 | `main-top`, `main-bottom` | Módulos de conteúdo | Opcional. |
 | `bottom-a`, `bottom-b` | Módulos extra do rodapé | Opcional. |
