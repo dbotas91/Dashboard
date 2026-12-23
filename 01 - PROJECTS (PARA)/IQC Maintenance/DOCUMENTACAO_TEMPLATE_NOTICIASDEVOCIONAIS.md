@@ -166,7 +166,9 @@ Módulos relevantes em uso:
 
 - Item inicial: id `124` "Portão" → `view=category&layout=blog&id=18` (categoria de notícias).
 - Subitens do Portão: id `201` "Artigos" (`view=featured`) e id `384` "Todas as Notícias e Artigos" (categoria 198).
-- Rodapé: ligações fixas aos itens de menu id `123` (Ligação), `127` (Localização) e `139` (FAQs); redes sociais fixas no `index.php` (Facebook, YouTube, X/Twitter).
+- Rodapé: ligações fixas, por esta ordem: item de menu `123` (Ligação), item de menu `127` (Localização), artigo `5969` (Declaração de Fé) e item de menu `139` (FAQs); redes sociais fixas no `index.php` (Facebook, YouTube, X/Twitter).
+- As ligações do rodapé a itens de menu dependem do item estar publicado (`published=1`), mas não precisam de estar no menu principal. Os itens `123` e `127` estão no menu `paginas-ocultas` ("Páginas Ocultas").
+- Para tirar uma ligação do menu principal e manter no rodapé: no administrador, editar o item de menu e mudar o campo `Menu` para `Páginas Ocultas`. Não despublicar nem apagar (o rodapé deixaria de mostrar a ligação).
 - Artigo "Reunião Zoom Online": id `24904`, categoria `170` ("Predica"), item de menu `388` ("Reunião Zoom", tipo oculto, SEF `/iqc/zoom`).
 - Pesquisa do menu: formulário para `com_finder` (`option=com_finder&view=search`).
 
@@ -257,7 +259,7 @@ O fluxo depende do local onde o template é editado.
 - Módulo `home-messages` (id 221) é opcional; sem ele, o slide usa a categoria `messagesCatid`.
 - Módulo `position-1` (id 107) é opcional; sem ele, a lista de últimos artigos é gerada pelo template.
 - `com_finder` para a pesquisa (opcional).
-- Itens de menu ids `123`, `127`, `139` para as ligações do rodapé (se faltarem, a ligação não aparece).
+- Itens de menu ids `123`, `127`, `139` (publicados) e artigo `5969` (publicado e acessível) para as ligações do rodapé. Se faltarem, a ligação correspondente não aparece.
 
 ---
 
@@ -313,7 +315,9 @@ docker exec -i joomla_db sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" joomla_db'
 - **Mudar a quantidade**: `dailyCount`, `newsCount`, `messagesCount`, `testimoniesCount`, `latestCount`.
 - **Trocar o logótipo**: substituir `images/logo_iqc_FC.png` ou alterar `logoFile`.
 - **Trocar o texto do rodapé**: parâmetro `footerText` (suporta `{year}` e `{sitename}`).
-- **Adicionar uma ligação ao rodapé**: alterar o array em `index.php` (mapa `TPL_NOTICIASDEVOCIONAIS_FOOTER_LINK_*` → id do item de menu) e a string no `.ini`.
+- **Adicionar uma ligação ao rodapé**: alterar o array em `index.php`. Cada entrada é `chave de idioma => ['menu' | 'article', id]`; usar `'menu'` para um item de menu (`menuItemLink`) ou `'article'` para um artigo (`articleLink`). Adicionar também a string no `.ini` (pt-PT e en-GB).
+- **Mudar o artigo da Declaração de Fé**: alterar o id `5969` na entrada `TPL_NOTICIASDEVOCIONAIS_FOOTER_LINK_FAITH` em `index.php`.
+- **Tirar uma ligação do menu principal sem a remover do rodapé**: em `Menus` → menu principal, abrir o item e mudar o campo `Menu` para `Páginas Ocultas`. Não despublicar nem apagar.
 - **Alterar as categorias de mensagens/testemunhos**: parâmetros `messagesCatid` / `testimoniesCatid`.
 - **Novo texto na interface**: adicionar a chave `TPL_NOTICIASDEVOCIONAIS_...` nos dois idiomas (pt-PT e en-GB) e usar `Text::_()`.
 - **Alterar o menu**: editar os itens em `Menus` → menu principal; o overlay suporta dois níveis (o segundo é aberto pelo botão ao lado do item).
