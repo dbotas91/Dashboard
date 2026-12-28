@@ -11,28 +11,90 @@
             "id": "1d5f2945fcbaaa92",
             "type": "leaf",
             "state": {
-              "type": "markdown",
+              "type": "hearth-home-view",
               "state": {
-                "file": "03 - ROUGH NOTES (FLEETING ZETTEL)/Email learning and certification plan.md",
-                "mode": "source",
-                "source": false,
-                "backlinks": true,
-                "backlinkOpts": {
-                  "collapseAll": false,
-                  "extraContext": false,
-                  "sortOrder": "alphabetical",
-                  "showSearch": false,
-                  "searchQuery": "",
-                  "backlinkCollapsed": false,
-                  "unlinkedCollapsed": true
+                "scroll": {
+                  "dash-mrym426c-1281": 93
                 }
               },
-              "icon": "lucide-file",
-              "title": "Email learning and certification plan"
+              "icon": "hearth-crystal-themed",
+              "title": "Home"
             }
           },
           {
-            "id": "6cdfc1d4bc87e314",
+            "id": "edd77ea112a88343",
+            "type": "leaf",
+            "state": {
+              "type": "digital-garden-publication-center",
+              "state": {},
+              "icon": "book-up",
+              "title": "Publication Center"
+            }
+          },
+          {
+            "id": "f6de484b8c27dd42",
+            "type": "leaf",
+            "state": {
+              "type": "kanban",
+              "state": {
+                "file": "07 - INDEXES/Mensagens de Domingo.md",
+                "kanbanViewState": {
+                  "kanban-plugin": "board",
+                  "list-collapse": [
+                    false,
+                    false,
+                    false
+                  ]
+                }
+              },
+              "icon": "lucide-trello",
+              "title": "Mensagens de Domingo"
+            }
+          },
+          {
+            "id": "4ec4f5e63c18a499",
+            "type": "leaf",
+            "state": {
+              "type": "webviewer",
+              "state": {
+                "url": "https://my.dominios.pt/index.php?rp=/login",
+                "title": "Faça login com os seus dados - Dominios.PT",
+                "mode": "webview"
+              },
+              "icon": "globe-2",
+              "title": "Faça login com os seus dados - Dominios.PT"
+            }
+          },
+          {
+            "id": "5932a97b4de7989d",
+            "type": "leaf",
+            "state": {
+              "type": "webviewer",
+              "state": {
+                "url": "https://www.google.com/search?q=ascetismo&sca_esv=5c662e2dd6b3eb52&sxsrf=AKL5yDgVdsrVtrAvEpr7Zox25owXMosJQA%3A1798491344675&source=hp&ei=0Mwya8aJJoOAkdUPzPimsQY&iflsig=AHSINFcAAAAAazLa4OrEeMBkGzkH_hx8FRKmSucRZjsA&ved=2ahUKEwjGsemt_vaYAxUDQKQEHUy8KWYQ4dUDegQIARAY&uact=5&oq=ascetismo&gs_lp=Egdnd3Mtd2l6Iglhc2NldGlzbW8yBRAAGIAEMggQABiABBjLATIFEAAYgAQyCBAAGIAEGMsBMggQABiABBjLATIIEAAYgAQYywEyCBAAGIAEGMsBMggQABiABBjLATIIEAAYgAQYywEyCBAAGIAEGMsBSMoVULUEWMYPcAF4AJABAJgBY6AB5QWqAQE5uAEDyAEA-AEBmAIKoAKDBqgCCsICBxAjGOoCGCfCAgcQLhjqAhgnwgIEECMYJ8ICBxAAGAMYjQbCAgQQABgDwgIOEAAYgAQYigUYsQMYgwHCAg4QLhiABBiKBRixAxiDAcICCxAAGIAEGLEDGIMBwgIFEC4YgATCAg4QLhiABBi0BxjHARivAcICCBAAGIAEGLQHwgIREC4YgAQYsQMYgwEYxwEY0QPCAgsQLhiABBjHARivAcICCBAAGIAEGLEDwgIKEAAYgAQYywEYCsICCRAAGIAEGAoYC8ICBxAAGIAEGAqYAwnxBQn0_QGj9ZOlkgcDOS4xoAfPQ7IHAzguMbgH-gXCBwUxLjguMcgHFIAIAQ&sclient=gws-wiz",
+                "title": "ascetismo - Pesquisa Google",
+                "mode": "webview"
+              },
+              "icon": "globe-2",
+              "title": "ascetismo - Pesquisa Google"
+            }
+          },
+          {
+            "id": "ed007ed2c004fa06",
+            "type": "leaf",
+            "state": {
+              "type": "webviewer",
+              "state": {
+                "url": "https://www.biblegateway.com/quicksearch/?quicksearch=m%C3%A9dico&version=ARC",
+                "title": "BibleGateway - Keyword Search: médico",
+                "mode": "webview"
+              },
+              "icon": "globe-2",
+              "title": "BibleGateway - Keyword Search: médico"
+            }
+          },
+          {
+            "id": "03229eaf84355d98",
             "type": "leaf",
             "state": {
               "type": "markdown",
@@ -40,7 +102,9 @@
                 "file": "05 - MAIN NOTES (PERMANENT ZETTEL)/Por que dividir a Bíblia corretamente.md",
                 "mode": "source",
                 "source": false,
-                "backlinks": true,
+                "backlinks": null,
+                "propertiesDisplay": null,
+                "inlineTitle": null,
                 "backlinkOpts": {
                   "collapseAll": false,
                   "extraContext": false,
@@ -53,68 +117,6 @@
               },
               "icon": "lucide-file",
               "title": "Por que dividir a Bíblia corretamente"
-            }
-          },
-          {
-            "id": "5932a97b4de7989d",
-            "type": "leaf",
-            "state": {
-              "type": "webviewer",
-              "state": {
-                "url": "https://iqc.pt/administrator/index.php?option=com_finder&view=index",
-                "title": "IQC - Administração",
-                "mode": "webview"
-              },
-              "icon": "globe-2",
-              "title": "IQC - Administração"
-            }
-          },
-          {
-            "id": "ea58c7c4d2359f8c",
-            "type": "leaf",
-            "state": {
-              "type": "hearth-home-view",
-              "state": {},
-              "icon": "lucide-ghost",
-              "title": "hearth-home-view"
-            }
-          },
-          {
-            "id": "ed007ed2c004fa06",
-            "type": "leaf",
-            "state": {
-              "type": "webviewer",
-              "state": {
-                "url": "https://www.biblegateway.com/passage/?search=1%20tim%203%3A10&version=ARC",
-                "title": "1 tim 3:10 ARC - E também estes sejam primeiro - Bible Gateway",
-                "mode": "webview"
-              },
-              "icon": "globe-2",
-              "title": "1 tim 3:10 ARC - E também estes sejam primeiro - Bible Gateway"
-            }
-          },
-          {
-            "id": "f6de484b8c27dd42",
-            "type": "leaf",
-            "state": {
-              "type": "markdown",
-              "state": {
-                "file": "00 - MAPS OF CONTENT/Mensagens Escritas.md",
-                "mode": "source",
-                "source": false,
-                "backlinks": true,
-                "backlinkOpts": {
-                  "collapseAll": false,
-                  "extraContext": false,
-                  "sortOrder": "alphabetical",
-                  "showSearch": false,
-                  "searchQuery": "",
-                  "backlinkCollapsed": false,
-                  "unlinkedCollapsed": true
-                }
-              },
-              "icon": "lucide-file",
-              "title": "Mensagens Escritas"
             }
           },
           {
@@ -160,75 +162,17 @@
             }
           },
           {
-            "id": "d836df1acd8dd839",
-            "type": "leaf",
-            "state": {
-              "type": "markdown",
-              "state": {
-                "file": "01 - PROJECTS (PARA)/IQC Maintenance/catalogo_playlist_PLKunsVYqLCvc_todos_por_mes.md",
-                "mode": "source",
-                "source": false,
-                "backlinks": true,
-                "backlinkOpts": {
-                  "collapseAll": false,
-                  "extraContext": false,
-                  "sortOrder": "alphabetical",
-                  "showSearch": false,
-                  "searchQuery": "",
-                  "backlinkCollapsed": false,
-                  "unlinkedCollapsed": true
-                }
-              },
-              "icon": "lucide-file",
-              "title": "catalogo_playlist_PLKunsVYqLCvc_todos_por_mes"
-            }
-          },
-          {
-            "id": "f53e55e2e7fd7e67",
-            "type": "leaf",
-            "state": {
-              "type": "kanban",
-              "state": {
-                "file": "07 - INDEXES/Mensagens de Domingo.md",
-                "kanbanViewState": {
-                  "kanban-plugin": "board",
-                  "list-collapse": [
-                    false,
-                    false,
-                    false
-                  ]
-                }
-              },
-              "icon": "lucide-trello",
-              "title": "Mensagens de Domingo"
-            }
-          },
-          {
             "id": "94fd94b3ff83546e",
             "type": "leaf",
             "state": {
               "type": "webviewer",
               "state": {
-                "url": "https://github.com/ValveSoftware/SteamOS/issues/3075",
-                "title": "Legion Go S: \"Slow Charger\" dialog repeatedly appears while charging normally with 65W/100W chargers (SteamOS 3.9.5) · Issue #3075 · ValveSoftware/SteamOS",
+                "url": "https://notas-dario.vercel.app/07-indexes/mensagens-de-domingo/",
+                "title": "Mensagens de Domingo",
                 "mode": "webview"
               },
               "icon": "globe-2",
-              "title": "Legion Go S: \"Slow Charger\" dialog repeatedly appears while charging normally with 65W/100W chargers (SteamOS 3.9.5) · Issue #3075 · ValveSoftware/SteamOS"
-            }
-          },
-          {
-            "id": "4ec4f5e63c18a499",
-            "type": "leaf",
-            "state": {
-              "type": "webviewer",
-              "state": {
-                "url": "https://my.dominios.pt/clientarea.php",
-                "title": "Área do Cliente - Dominios.PT",
-                "mode": "webview"
-              },
-              "icon": "globe-2",
-              "title": "Área do Cliente - Dominios.PT"
+              "title": "Mensagens de Domingo"
             }
           },
           {
@@ -237,38 +181,16 @@
             "state": {
               "type": "webviewer",
               "state": {
-                "url": "https://cpanel101.dnscpanel.com:2083/cpsess0503494137/frontend/jupiter/index.html",
-                "title": "cPanel - Tools",
+                "url": "https://www.youtube.com/watch?v=08byW7Puvg8",
+                "title": "🤯 HOGWARTS LEGACY Is FINALLY PLAYABLE on ANDROID! HL Native Mobile Port With 60+ FPS Full Gameplay - YouTube",
                 "mode": "webview"
               },
               "icon": "globe-2",
-              "title": "cPanel - Tools"
-            }
-          },
-          {
-            "id": "bfa93f1025d199a9",
-            "type": "leaf",
-            "state": {
-              "type": "release-notes",
-              "state": {
-                "currentVersion": "1.16.2"
-              },
-              "icon": "lucide-book-up",
-              "title": "Notas da versão 1.16.2"
-            }
-          },
-          {
-            "id": "d34d5788581da8ef",
-            "type": "leaf",
-            "state": {
-              "type": "hearth-home-view",
-              "state": {},
-              "icon": "hearth-crystal-themed",
-              "title": "Home"
+              "title": "🤯 HOGWARTS LEGACY Is FINALLY PLAYABLE on ANDROID! HL Native Mobile Port With 60+ FPS Full Gameplay - YouTube"
             }
           }
         ],
-        "currentTab": 15
+        "currentTab": 1
       }
     ],
     "direction": "vertical"
@@ -526,18 +448,18 @@
       "obsidian-importer:Importar notas": false
     }
   },
-  "active": "d34d5788581da8ef",
+  "active": "edd77ea112a88343",
   "lastOpenFiles": [
+    "05 - MAIN NOTES (PERMANENT ZETTEL)/Por que dividir a Bíblia corretamente.md",
+    "07 - INDEXES/Mensagens de Domingo.md",
+    "00 - MAPS OF CONTENT/Mensagens Escritas.md",
+    "01 - PROJECTS (PARA)/IQC Maintenance/catalogo_playlist_PLKunsVYqLCvc_todos_por_mes.md",
     "10 - TAGS/2026-12.md",
     "06 - DAILY-WEEKLY TASKS/Ceia e ED - 13-12-2026.md",
     "06 - DAILY-WEEKLY TASKS/Ceia e ED - 06-12-2026.md",
     "01 - PROJECTS (PARA)/IQC Maintenance/guia-template-joomla.md",
     "01 - PROJECTS (PARA)/IQC Maintenance/DOCUMENTACAO_TEMPLATE_NOTICIASDEVOCIONAIS.md",
-    "00 - MAPS OF CONTENT/Mensagens Escritas.md",
     "03 - ROUGH NOTES (FLEETING ZETTEL)/Meta's Crime Empire.md",
-    "01 - PROJECTS (PARA)/IQC Maintenance/catalogo_playlist_PLKunsVYqLCvc_todos_por_mes.md",
-    "07 - INDEXES/Mensagens de Domingo.md",
-    "05 - MAIN NOTES (PERMANENT ZETTEL)/Por que dividir a Bíblia corretamente.md",
     "04 - RESOURCES MATERIAL (PARA ZETTEL)/Bookmarks Web/“Preso por ter cão e preso por não ter”, origem e significado - Mitologia em Português.md",
     "01 - PROJECTS (PARA)/Obsidian digital garden setup.md",
     "03 - ROUGH NOTES (FLEETING ZETTEL)/Glorificar a Deus no corpo.md",
