@@ -1,3 +1,16 @@
+---
+dg-publish: "true"
+tags:
+  - Canon
+  - Joomla
+mature-status: canon
+created: 2026-03-28
+dg-note-icon: canon
+noteIcon: canon
+updated: 2026-03-28 14:24
+dgPassFrontmatter: "true"
+---
+
 # Template Joomla `noticiasdevocionais` — Arquitetura, Instalação e Manutenção
 
 Documento técnico de referência do template do site **Notícias e Devocionais** (Igreja em Quinta do Conde).

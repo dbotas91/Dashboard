@@ -32,6 +32,20 @@
             }
           },
           {
+            "id": "d9af844b00428ac7",
+            "type": "leaf",
+            "state": {
+              "type": "webviewer",
+              "state": {
+                "url": "https://notas-dario.vercel.app/05-main-notes-permanent-zettel/por-que-dividir-a-biblia-corretamente/",
+                "title": "Por que e porque dividir a Bíblia corretamente",
+                "mode": "webview"
+              },
+              "icon": "globe-2",
+              "title": "Por que e porque dividir a Bíblia corretamente"
+            }
+          },
+          {
             "id": "f6de484b8c27dd42",
             "type": "leaf",
             "state": {
@@ -71,12 +85,12 @@
             "state": {
               "type": "webviewer",
               "state": {
-                "url": "https://www.google.com/search?q=ascetismo&sca_esv=5c662e2dd6b3eb52&sxsrf=AKL5yDgVdsrVtrAvEpr7Zox25owXMosJQA%3A1798491344675&source=hp&ei=0Mwya8aJJoOAkdUPzPimsQY&iflsig=AHSINFcAAAAAazLa4OrEeMBkGzkH_hx8FRKmSucRZjsA&ved=2ahUKEwjGsemt_vaYAxUDQKQEHUy8KWYQ4dUDegQIARAY&uact=5&oq=ascetismo&gs_lp=Egdnd3Mtd2l6Iglhc2NldGlzbW8yBRAAGIAEMggQABiABBjLATIFEAAYgAQyCBAAGIAEGMsBMggQABiABBjLATIIEAAYgAQYywEyCBAAGIAEGMsBMggQABiABBjLATIIEAAYgAQYywEyCBAAGIAEGMsBSMoVULUEWMYPcAF4AJABAJgBY6AB5QWqAQE5uAEDyAEA-AEBmAIKoAKDBqgCCsICBxAjGOoCGCfCAgcQLhjqAhgnwgIEECMYJ8ICBxAAGAMYjQbCAgQQABgDwgIOEAAYgAQYigUYsQMYgwHCAg4QLhiABBiKBRixAxiDAcICCxAAGIAEGLEDGIMBwgIFEC4YgATCAg4QLhiABBi0BxjHARivAcICCBAAGIAEGLQHwgIREC4YgAQYsQMYgwEYxwEY0QPCAgsQLhiABBjHARivAcICCBAAGIAEGLEDwgIKEAAYgAQYywEYCsICCRAAGIAEGAoYC8ICBxAAGIAEGAqYAwnxBQn0_QGj9ZOlkgcDOS4xoAfPQ7IHAzguMbgH-gXCBwUxLjguMcgHFIAIAQ&sclient=gws-wiz",
-                "title": "ascetismo - Pesquisa Google",
+                "url": "https://notas-dario.vercel.app/05-main-notes-permanent-zettel/por-que-dividir-a-biblia-corretamente/",
+                "title": "Por que e porque dividir a Bíblia corretamente",
                 "mode": "webview"
               },
               "icon": "globe-2",
-              "title": "ascetismo - Pesquisa Google"
+              "title": "Por que e porque dividir a Bíblia corretamente"
             }
           },
           {
@@ -188,6 +202,32 @@
               "icon": "globe-2",
               "title": "🤯 HOGWARTS LEGACY Is FINALLY PLAYABLE on ANDROID! HL Native Mobile Port With 60+ FPS Full Gameplay - YouTube"
             }
+          },
+          {
+            "id": "7f98e34e87e41056",
+            "type": "leaf",
+            "state": {
+              "type": "markdown",
+              "state": {
+                "file": "01 - PROJECTS (PARA)/IQC Maintenance/catalogo_playlist_PLKunsVYqLCvc_todos_por_mes.md",
+                "mode": "source",
+                "source": true,
+                "backlinks": null,
+                "propertiesDisplay": null,
+                "inlineTitle": null,
+                "backlinkOpts": {
+                  "collapseAll": false,
+                  "extraContext": false,
+                  "sortOrder": "alphabetical",
+                  "showSearch": false,
+                  "searchQuery": "",
+                  "backlinkCollapsed": false,
+                  "unlinkedCollapsed": true
+                }
+              },
+              "icon": "lucide-file",
+              "title": "catalogo_playlist_PLKunsVYqLCvc_todos_por_mes"
+            }
           }
         ],
         "currentTab": 1
@@ -259,7 +299,7 @@
       }
     ],
     "direction": "horizontal",
-    "width": 281
+    "width": 275.18556213378906
   },
   "right": {
     "id": "a359acdbbd8fb8e7",
@@ -450,6 +490,14 @@
   },
   "active": "edd77ea112a88343",
   "lastOpenFiles": [
+    "01 - PROJECTS (PARA)/IQC Maintenance/conversa_github.md",
+    "01 - PROJECTS (PARA)/IQC Maintenance/conversa_github_public_key.md",
+    "01 - PROJECTS (PARA)/IQC Maintenance/conversa_github_public_key_continue.md",
+    "01 - PROJECTS (PARA)/IQC Maintenance/conversa_manha_10032025.md",
+    "01 - PROJECTS (PARA)/IQC Maintenance/Criação da Estrutura de menus e categorias para Joomla 6.md",
+    "01 - PROJECTS (PARA)/IQC Maintenance/DOCUMENTACAO_TEMPLATE_NOTICIASDEVOCIONAIS.md",
+    "01 - PROJECTS (PARA)/IQC Maintenance/Guia de atualização do Joomla no ambiente local.md",
+    "01 - PROJECTS (PARA)/IQC Maintenance/guia-joomla-docker.md",
     "05 - MAIN NOTES (PERMANENT ZETTEL)/Por que dividir a Bíblia corretamente.md",
     "07 - INDEXES/Mensagens de Domingo.md",
     "00 - MAPS OF CONTENT/Mensagens Escritas.md",
@@ -458,7 +506,6 @@
     "06 - DAILY-WEEKLY TASKS/Ceia e ED - 13-12-2026.md",
     "06 - DAILY-WEEKLY TASKS/Ceia e ED - 06-12-2026.md",
     "01 - PROJECTS (PARA)/IQC Maintenance/guia-template-joomla.md",
-    "01 - PROJECTS (PARA)/IQC Maintenance/DOCUMENTACAO_TEMPLATE_NOTICIASDEVOCIONAIS.md",
     "03 - ROUGH NOTES (FLEETING ZETTEL)/Meta's Crime Empire.md",
     "04 - RESOURCES MATERIAL (PARA ZETTEL)/Bookmarks Web/“Preso por ter cão e preso por não ter”, origem e significado - Mitologia em Português.md",
     "01 - PROJECTS (PARA)/Obsidian digital garden setup.md",
@@ -469,13 +516,6 @@
     "05 - MAIN NOTES (PERMANENT ZETTEL)/José e o Egito.md",
     "05 - MAIN NOTES (PERMANENT ZETTEL)/As promessas de Deus para nós hoje.md",
     "05 - MAIN NOTES (PERMANENT ZETTEL)/Estímulos.md",
-    "05 - MAIN NOTES (PERMANENT ZETTEL)/O que te acontece quando morreres.md",
-    "00 - MAPS OF CONTENT/Livros.md",
-    "00 - MAPS OF CONTENT/Formação.md",
-    "00 - MAPS OF CONTENT/Atividades e tarefas.md",
-    "06 - DAILY-WEEKLY TASKS/Reunião Zoom IQC - 22-11-2026.md",
-    "06 - DAILY-WEEKLY TASKS/Reunião Zoom IQC - 15-11-2026.md",
-    "01 - PROJECTS (PARA)/IQC Maintenance/Tarefas no site IQC.md",
     "04 - RESOURCES MATERIAL (PARA ZETTEL)/Articles/Dario Amodei's Predictions About AI Replacing Programming Work",
     "Site IQC/Tarefas",
     "Site IQC",

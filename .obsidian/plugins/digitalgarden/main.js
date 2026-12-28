@@ -12704,7 +12704,7 @@ function generateEnvValues(settings) {
   if (settings.gardenBaseUrl && !settings.gardenBaseUrl.startsWith("ghp_") && !settings.gardenBaseUrl.startsWith("github_pat") && settings.gardenBaseUrl.includes(".")) {
     gardenBaseUrl = settings.gardenBaseUrl;
   }
-  const envValues = __spreadValues(__spreadValues(__spreadValues(__spreadValues(__spreadValues(__spreadValues(__spreadValues(__spreadValues(__spreadValues(__spreadValues(__spreadValues(__spreadValues(__spreadValues(__spreadValues(__spreadValues(__spreadValues(__spreadProps(__spreadValues({
+  const envValues = __spreadValues(__spreadValues(__spreadValues(__spreadValues(__spreadValues(__spreadValues(__spreadValues(__spreadValues(__spreadValues(__spreadValues(__spreadValues(__spreadValues(__spreadValues(__spreadValues(__spreadValues(__spreadValues(__spreadProps(__spreadValues(__spreadValues({
     SITE_NAME_HEADER: settings.siteName,
     SITE_MAIN_LANGUAGE: settings.mainLanguage,
     SITE_BASE_URL: gardenBaseUrl,
@@ -12716,7 +12716,9 @@ function generateEnvValues(settings) {
     NOTE_ICON_FILETREE: settings.showNoteIconInFileTree,
     NOTE_ICON_INTERNAL_LINKS: settings.showNoteIconOnInternalLink,
     NOTE_ICON_BACK_LINKS: settings.showNoteIconOnBackLink
-  }, settings.logoHeight && {
+  }, settings.textDirection && {
+    SITE_TEXT_DIRECTION: settings.textDirection
+  }), settings.logoHeight && {
     LOGO_HEIGHT: settings.logoHeight
   }), {
     STYLE_SETTINGS_CSS: settings.styleSettingsCss,
@@ -37095,6 +37097,13 @@ var SITE_FIELDS = [
     kind: "text"
   },
   {
+    id: "SITE_TEXT_DIRECTION",
+    keys: ["SITE_TEXT_DIRECTION"],
+    section: "appearance",
+    label: "Text direction",
+    kind: "text"
+  },
+  {
     id: "USE_FULL_RESOLUTION_IMAGES",
     keys: ["USE_FULL_RESOLUTION_IMAGES"],
     section: "appearance",
@@ -37260,6 +37269,9 @@ function applySiteValue(settings, key2, value, themes = []) {
       break;
     case "SITE_MAIN_LANGUAGE":
       settings.mainLanguage = value;
+      break;
+    case "SITE_TEXT_DIRECTION":
+      settings.textDirection = value;
       break;
     case "USE_FULL_RESOLUTION_IMAGES":
       settings.useFullResolutionImages = bool;
@@ -37720,10 +37732,11 @@ var root_44 = from_html(`<input type="text" aria-label="Logo image path" placeho
 var root_53 = from_html(`<input type="text" aria-label="Logo size" placeholder="40"/>`);
 var root_63 = from_html(`<input type="text" aria-label="Favicon path" placeholder="images/favicon.svg"/>`);
 var root_73 = from_html(`<input type="text" aria-label="Main language" placeholder="en"/>`);
-var root_82 = from_html(`<div></div>`);
-var root_92 = from_html(`<div class="dg-site-buttons svelte-kxx8dq"><button>Capture</button> <button>Clear</button></div>`);
-var root_102 = from_html(`<p class="dg-site-note svelte-kxx8dq" role="status"> </p>`);
-var root_112 = from_html(`<!> <!> <!> <!> <!> <!> <!> <!> <!> <!>`, 1);
+var root_82 = from_html(`<select class="dropdown" aria-label="Text direction"><option>Automatic</option><option>Left to right</option><option>Right to left</option></select>`);
+var root_92 = from_html(`<div></div>`);
+var root_102 = from_html(`<div class="dg-site-buttons svelte-kxx8dq"><button>Capture</button> <button>Clear</button></div>`);
+var root_112 = from_html(`<p class="dg-site-note svelte-kxx8dq" role="status"> </p>`);
+var root_123 = from_html(`<!> <!> <!> <!> <!> <!> <!> <!> <!> <!> <!>`, 1);
 var $$css9 = {
   hash: "svelte-kxx8dq",
   code: ".dg-site-buttons.svelte-kxx8dq {display:flex;gap:8px;}.dg-site-hint.svelte-kxx8dq {margin:4px 0 0;color:var(--text-muted);font-size:var(--font-ui-smaller);}.dg-site-note.svelte-kxx8dq {margin:0 0 8px;color:var(--text-muted);font-size:var(--font-ui-smaller);}"
@@ -37805,7 +37818,7 @@ function AppearanceSection($$anchor, $$props) {
     yield edit();
   });
   init();
-  var fragment = root_112();
+  var fragment = root_123();
   var node = first_child(fragment);
   SiteRow(node, {
     id: "THEME",
@@ -38008,11 +38021,42 @@ function AppearanceSection($$anchor, $$props) {
   });
   var node_9 = sibling(node_8, 2);
   SiteRow(node_9, {
+    id: "SITE_TEXT_DIRECTION",
+    name: "Text direction",
+    description: "Automatic follows the main language, so Arabic, Hebrew and Persian sites read right to left.",
+    children: ($$anchor2, $$slotProps) => {
+      var select_1 = root_82();
+      var event_handler_6 = user_derived(() => setText((v) => mutate(settings, get2(settings).textDirection = v)));
+      var option_2 = child(select_1);
+      option_2.value = option_2.__value = "";
+      var option_3 = sibling(option_2);
+      option_3.value = option_3.__value = "ltr";
+      var option_4 = sibling(option_3);
+      option_4.value = option_4.__value = "rtl";
+      reset(select_1);
+      var select_1_value;
+      init_select(select_1);
+      template_effect(() => {
+        var _a7;
+        if (select_1_value !== (select_1_value = get2(settings).textDirection)) {
+          select_1.value = (_a7 = select_1.__value = get2(settings).textDirection) != null ? _a7 : "", select_option(select_1, get2(settings).textDirection);
+        }
+      });
+      event("change", select_1, function(...$$args) {
+        var _a7;
+        (_a7 = get2(event_handler_6)) == null ? void 0 : _a7.apply(this, $$args);
+      });
+      append($$anchor2, select_1);
+    },
+    $$slots: { default: true }
+  });
+  var node_10 = sibling(node_9, 2);
+  SiteRow(node_10, {
     id: "USE_FULL_RESOLUTION_IMAGES",
     name: "Full resolution images",
     description: "Images are compressed by default so pages load faster. Turn this on to publish them at full size.",
     children: ($$anchor2, $$slotProps) => {
-      var div = root_82();
+      var div = root_92();
       action(div, ($$node, $$action_arg) => {
         var _a7;
         return (_a7 = toggle) == null ? void 0 : _a7($$node, $$action_arg);
@@ -38028,17 +38072,17 @@ function AppearanceSection($$anchor, $$props) {
     },
     $$slots: { default: true }
   });
-  var node_10 = sibling(node_9, 2);
+  var node_11 = sibling(node_10, 2);
   {
     let $0 = derived_safe_equal(() => styleSettingsLoaded ? "Use the theme tweaks you made with the Style Settings plugin. Select your site's theme in Obsidian first, then capture." : "Install and enable the Style Settings plugin to carry its theme tweaks over to your site.");
-    SiteRow(node_10, {
+    SiteRow(node_11, {
       id: "styleSettings",
       name: "Style Settings",
       get description() {
         return get2($0);
       },
       children: ($$anchor2, $$slotProps) => {
-        var div_1 = root_92();
+        var div_1 = root_102();
         var button = child(div_1);
         var button_1 = sibling(button, 2);
         reset(div_1);
@@ -38053,16 +38097,16 @@ function AppearanceSection($$anchor, $$props) {
       $$slots: { default: true }
     });
   }
-  var node_11 = sibling(node_10, 2);
+  var node_12 = sibling(node_11, 2);
   {
     var consequent_2 = ($$anchor2) => {
-      var p_2 = root_102();
+      var p_2 = root_112();
       var text_1 = child(p_2, true);
       reset(p_2);
       template_effect(() => set_text(text_1, get2(styleNote)));
       append($$anchor2, p_2);
     };
-    if_block(node_11, ($$render) => {
+    if_block(node_12, ($$render) => {
       if (get2(styleNote)) $$render(consequent_2);
     });
   }
@@ -41327,7 +41371,7 @@ var root_83 = from_html(`<button class="clickable-icon svelte-j5mgcu" title="Ren
 var root_93 = from_html(`<button class="svelte-j5mgcu">Settings</button>`);
 var root_103 = from_html(`<button class="svelte-j5mgcu">Cancel</button> <button class="mod-warning svelte-j5mgcu">Remove from site</button>`, 1);
 var root_115 = from_html(`<button class="svelte-j5mgcu">Uninstall</button>`);
-var root_123 = from_html(`<button class="svelte-j5mgcu"> </button> <!>`, 1);
+var root_124 = from_html(`<button class="svelte-j5mgcu"> </button> <!>`, 1);
 var root_132 = from_html(`<label class="dg-plugin-setting svelte-j5mgcu"><span class="svelte-j5mgcu"><span class="dg-plugin-setting-name svelte-j5mgcu">Enabled by default on notes</span> <span class="dg-plugin-setting-desc svelte-j5mgcu">Override per note with <code class="svelte-j5mgcu"> </code> in frontmatter.</span></span> <input type="checkbox" class="svelte-j5mgcu"/></label>`);
 var root_142 = from_html(`<span class="dg-plugin-setting-desc svelte-j5mgcu"> </span>`);
 var root_152 = from_html(`<input type="checkbox" class="svelte-j5mgcu"/>`);
@@ -41796,7 +41840,7 @@ function GardenPluginsView($$anchor, $$props) {
             var node_15 = sibling(node_14, 2);
             {
               var consequent_10 = ($$anchor5) => {
-                var fragment_5 = root_123();
+                var fragment_5 = root_124();
                 var button_5 = first_child(fragment_5);
                 var text_10 = child(button_5, true);
                 reset(button_5);
@@ -44041,7 +44085,7 @@ function SplitDiff($$anchor, $$props) {
 
 // src/views/PublicationCenterView/DiffPane.svelte
 var root23 = from_html(`<p class="dg-pc-plan-none svelte-13xoyn6">Nothing selected. Tick notes on the left to publish them.</p>`);
-var root_124 = from_html(`<li><button><!> <span class="dg-pc-plan-name svelte-13xoyn6"><span class="dg-pc-plan-folder svelte-13xoyn6"> </span> </span></button></li>`);
+var root_125 = from_html(`<li><button><!> <span class="dg-pc-plan-name svelte-13xoyn6"><span class="dg-pc-plan-folder svelte-13xoyn6"> </span> </span></button></li>`);
 var root_219 = from_html(`<p class="dg-pc-plan-more svelte-13xoyn6"> </p>`);
 var root_315 = from_html(`<section class="dg-pc-plan-group svelte-13xoyn6"><h4 class="dg-pc-plan-heading svelte-13xoyn6"> <span class="dg-pc-plan-count svelte-13xoyn6"> </span></h4> <ul class="dg-pc-plan-list svelte-13xoyn6"></ul> <!></section>`);
 var root_410 = from_html(`<li><button class="dg-pc-plan-item svelte-13xoyn6"><!> <span class="dg-pc-plan-name svelte-13xoyn6"> </span></button></li>`);
@@ -44052,7 +44096,7 @@ var root_84 = from_html(`<div class="dg-pc-plan svelte-13xoyn6"><!></div>`);
 var root_94 = from_html(`<span class="dg-pc-plan-folder svelte-13xoyn6"> </span>`);
 var root_104 = from_html(`<span class="dg-pc-toggle svelte-13xoyn6" role="group" aria-label="Diff layout"><button>Split</button> <button>Unified</button></span>`);
 var root_1110 = from_html(`<button class="dg-pc-open">Open note</button>`);
-var root_125 = from_html(`<p class="dg-pc-diff-note svelte-13xoyn6"> </p>`);
+var root_126 = from_html(`<p class="dg-pc-diff-note svelte-13xoyn6"> </p>`);
 var root_133 = from_html(`<div class="dg-pc-diff-msg svelte-13xoyn6">Loading diff\u2026</div>`);
 var root_143 = from_html(`<div class="dg-pc-diff-msg svelte-13xoyn6">No diff available.</div>`);
 var root_153 = from_html(`<div class="dg-pc-diff-msg svelte-13xoyn6"> </div>`);
@@ -44146,7 +44190,7 @@ function DiffPane($$anchor, $$props) {
               (item) => item.path,
               ($$anchor5, item) => {
                 const parts = derived_safe_equal(() => (get2(item), untrack(() => splitPath(get2(item).path))));
-                var li = root_124();
+                var li = root_125();
                 var button = child(li);
                 let classes;
                 var node_3 = child(button);
@@ -44346,7 +44390,7 @@ function DiffPane($$anchor, $$props) {
       var node_14 = child(div_2);
       {
         var consequent_9 = ($$anchor3) => {
-          var p_5 = root_125();
+          var p_5 = root_126();
           var text_10 = child(p_5, true);
           reset(p_5);
           template_effect(() => set_text(text_10, get2(removalText)));
@@ -44433,7 +44477,7 @@ function DiffPane($$anchor, $$props) {
 
 // src/views/PublicationCenterView/Notices.svelte
 var root24 = from_html(`<div class="dg-pc-problem svelte-gja4cc"><span class="dg-pc-problem-path svelte-gja4cc"> </span> <span> </span></div>`);
-var root_126 = from_html(`<div class="dg-pc-callout dg-pc-warning svelte-gja4cc" role="alert"><div class="dg-pc-callout-title svelte-gja4cc"><!> Check before publishing</div> <!></div>`);
+var root_127 = from_html(`<div class="dg-pc-callout dg-pc-warning svelte-gja4cc" role="alert"><div class="dg-pc-callout-title svelte-gja4cc"><!> Check before publishing</div> <!></div>`);
 var root_220 = from_html(`<div class="dg-pc-callout dg-pc-info svelte-gja4cc"><div class="dg-pc-callout-header svelte-gja4cc"><div class="dg-pc-callout-title svelte-gja4cc">Image handling improved</div> <button class="dg-pc-dismiss clickable-icon" aria-label="Dismiss"><!></button></div> <div>Images with size parameters (e.g. <code>![[image.png|200]]</code>)
 			are now handled differently to fix rendering in tables. This may
 			cause notes with images to show as changed. This is expected and
@@ -44488,7 +44532,7 @@ function Notices($$anchor, $$props) {
   var node = first_child(fragment);
   {
     var consequent = ($$anchor2) => {
-      var div = root_126();
+      var div = root_127();
       var div_1 = child(div);
       var node_1 = child(div_1);
       Icon(node_1, { name: "alert-triangle" });
@@ -44568,7 +44612,7 @@ function Notices($$anchor, $$props) {
 // src/views/PublicationCenterView/PublishBar.svelte
 var import_obsidian28 = require("obsidian");
 var root25 = from_html(`<li class="svelte-zy625j"> <span class="svelte-zy625j"> </span></li>`);
-var root_127 = from_html(`<div class="dg-pc-confirm-share svelte-zy625j"> </div> <details class="dg-pc-confirm-review svelte-zy625j"><summary class="svelte-zy625j">Review list</summary> <ul class="svelte-zy625j"></ul></details>`, 1);
+var root_128 = from_html(`<div class="dg-pc-confirm-share svelte-zy625j"> </div> <details class="dg-pc-confirm-review svelte-zy625j"><summary class="svelte-zy625j">Review list</summary> <ul class="svelte-zy625j"></ul></details>`, 1);
 var root_221 = from_html(`<div class="dg-pc-bar dg-pc-confirm svelte-zy625j" role="alertdialog" tabindex="-1"><div class="dg-pc-confirm-text svelte-zy625j"><div class="dg-pc-confirm-title svelte-zy625j"> </div> <div class="dg-pc-bar-hint svelte-zy625j"> </div> <!></div> <div class="dg-pc-bar-actions svelte-zy625j"><button class="mod-warning svelte-zy625j"> </button> <button class="svelte-zy625j">Cancel</button></div></div>`);
 var root_317 = from_html(`<span class="dg-pc-bar-progress-step svelte-zy625j"> </span>`);
 var root_412 = from_html(`<div class="dg-pc-bar-progress svelte-zy625j" role="status"><div class="dg-pc-bar-progress-text svelte-zy625j"><!> <!></div> <progress class="svelte-zy625j"></progress></div>`);
@@ -44689,7 +44733,7 @@ function PublishBar($$anchor, $$props) {
       var node_1 = sibling(div_3, 2);
       {
         var consequent = ($$anchor3) => {
-          var fragment_1 = root_127();
+          var fragment_1 = root_128();
           var div_4 = first_child(fragment_1);
           var text_2 = child(div_4, true);
           reset(div_4);
@@ -44918,7 +44962,7 @@ function PublishBar($$anchor, $$props) {
 // src/views/PublicationCenterView/RecentBuilds.svelte
 var import_obsidian29 = require("obsidian");
 var root26 = from_html(`<span></span>`);
-var root_128 = from_html(`<span class="dg-muted svelte-seznc9"> </span>`);
+var root_129 = from_html(`<span class="dg-muted svelte-seznc9"> </span>`);
 var root_223 = from_html(`<span class="dg-muted svelte-seznc9" aria-hidden="true">&nbsp;\xB7&nbsp;</span><span class="dg-sr-only svelte-seznc9">,</span><span class="dg-muted svelte-seznc9"> </span>`, 1);
 var root_318 = from_html(`<span> </span>`);
 var root_413 = from_html(`<p class="dg-build-strip-fix svelte-seznc9"> </p>`);
@@ -44933,7 +44977,7 @@ var root_86 = from_html(`<span class="svelte-seznc9">Longer than usual, still go
 var root_96 = from_html(`<span class="svelte-seznc9"> </span>`);
 var root_105 = from_html(`<!> <!>`, 1);
 var root_1111 = from_html(`<a class="dg-build-link svelte-seznc9"> <span aria-hidden="true" class="svelte-seznc9"><!></span></a>`);
-var root_129 = from_html(`<button class="dg-link-button svelte-seznc9">Choose home page</button>`);
+var root_1210 = from_html(`<button class="dg-link-button svelte-seznc9">Choose home page</button>`);
 var root_134 = from_html(`<span class="svelte-seznc9">Took <span class="dg-num svelte-seznc9"> </span></span>`);
 var root_144 = from_html(`<button class="dg-link-button svelte-seznc9"> </button>`);
 var root_154 = from_html(`<span class="svelte-seznc9">Fixing it and publishing again uses 1 of your <span class="dg-num svelte-seznc9"> </span> left.</span>`);
@@ -45446,7 +45490,7 @@ function RecentBuilds($$anchor, $$props) {
       var node_1 = child(p);
       {
         var consequent_1 = ($$anchor3) => {
-          var span_2 = root_128();
+          var span_2 = root_129();
           var text_1 = child(span_2, true);
           reset(span_2);
           template_effect(() => set_text(text_1, (strip2(), untrack(() => strip2().lead))));
@@ -45537,7 +45581,7 @@ function RecentBuilds($$anchor, $$props) {
               var node_7 = sibling(first_child(fragment_2));
               {
                 var consequent_7 = ($$anchor5) => {
-                  var span_5 = root_128();
+                  var span_5 = root_129();
                   var text_8 = child(span_5);
                   reset(span_5);
                   template_effect(($0) => set_text(text_8, `\xA0\xB7 as of ${$0 != null ? $0 : ""}`), [
@@ -45560,7 +45604,7 @@ function RecentBuilds($$anchor, $$props) {
           var node_8 = sibling(button, 2);
           {
             var consequent_8 = ($$anchor4) => {
-              var span_6 = root_128();
+              var span_6 = root_129();
               var text_9 = child(span_6, true);
               reset(span_6);
               template_effect(() => set_text(text_9, get2(checkNote)));
@@ -45686,7 +45730,7 @@ function RecentBuilds($$anchor, $$props) {
           var node_15 = sibling(node_13, 2);
           {
             var consequent_16 = ($$anchor4) => {
-              var button_1 = root_129();
+              var button_1 = root_1210();
               event("click", button_1, () => {
                 var _a7;
                 return (_a7 = chooseHomePage()) == null ? void 0 : _a7();
@@ -46082,7 +46126,7 @@ function RecentBuilds($$anchor, $$props) {
             var node_36 = sibling(first_child(fragment_11));
             {
               var consequent_37 = ($$anchor4) => {
-                var span_41 = root_128();
+                var span_41 = root_129();
                 var text_36 = child(span_41);
                 reset(span_41);
                 template_effect(($0) => set_text(text_36, `\xA0\xB7 as of ${$0 != null ? $0 : ""}`), [
@@ -46104,7 +46148,7 @@ function RecentBuilds($$anchor, $$props) {
         var node_37 = sibling(button_6, 2);
         {
           var consequent_39 = ($$anchor3) => {
-            var span_42 = root_128();
+            var span_42 = root_129();
             var text_37 = child(span_42, true);
             reset(span_42);
             template_effect(() => set_text(text_37, get2(checkNote)));
@@ -46458,7 +46502,7 @@ var root_87 = from_html(`<button>Open settings</button>`);
 var root_97 = from_html(`<div class="dg-pc-layout svelte-g0az0q" role="tabpanel"><div class="dg-pc-state svelte-g0az0q" role="alert"><div class="dg-pc-state-icon dg-pc-state-icon-error svelte-g0az0q"><!></div> <h2 class="dg-pc-state-title svelte-g0az0q"> </h2> <p class="dg-pc-state-body svelte-g0az0q"> </p> <div class="dg-pc-state-actions svelte-g0az0q"><button class="mod-cta">Try again</button> <!></div> <details class="dg-pc-state-details svelte-g0az0q"><summary class="svelte-g0az0q">Technical details</summary> <pre class="svelte-g0az0q"> </pre> <button>Copy details</button></details></div></div>`);
 var root_106 = from_html(`<div class="dg-pc-layout svelte-g0az0q" role="tabpanel"><div class="dg-pc-state svelte-g0az0q" role="status"><div class="dg-pc-state-icon dg-rotate svelte-g0az0q"><!></div> <p class="dg-pc-state-body svelte-g0az0q">Checking what's ready to publish\u2026</p></div></div>`);
 var root_1112 = from_html(`<label class="dg-pc-select-all svelte-g0az0q"><input type="checkbox"/> <span>Select all</span> <span class="dg-pc-select-all-count svelte-g0az0q"><!> </span></label>`);
-var root_1210 = from_html(`<!> <!>`, 1);
+var root_1211 = from_html(`<!> <!>`, 1);
 var root_135 = from_html(`<button>Show published notes</button>`);
 var root_145 = from_html(`<div class="dg-pc-empty svelte-g0az0q"><p class="dg-pc-empty-title svelte-g0az0q">Your garden is up to date</p> <p class="svelte-g0az0q">Every note marked for publishing is live.</p> <!></div>`);
 var root_155 = from_html(`<div class="dg-pc-empty svelte-g0az0q"><p class="svelte-g0az0q">No notes match the filters.</p> <button>Show notes to publish</button></div>`);
@@ -47499,7 +47543,7 @@ function PublicationCenter($$anchor, $$props) {
       var node_20 = sibling(node_19, 2);
       {
         var consequent_16 = ($$anchor3) => {
-          var fragment_5 = root_1210();
+          var fragment_5 = root_1211();
           var node_21 = first_child(fragment_5);
           {
             var consequent_15 = ($$anchor4) => {
@@ -48469,6 +48513,7 @@ var DEFAULT_SETTINGS = {
   noteSettingsIsInitialized: false,
   siteName: "Digital Garden",
   mainLanguage: "en",
+  textDirection: "",
   slugifyEnabled: true,
   excalidrawSvgExportEnabled: true,
   // Note Icon Related Settings
