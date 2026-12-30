@@ -12,7 +12,7 @@ Tags: [[2026-12]]
 
 
 # Leitura da Bíblia 
-- [/] 1 Timóteo 2:11-12
+- [ ] 1 Timóteo 2:11-12
 
 # Motivos de oração 
 

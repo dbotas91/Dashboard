@@ -202,11 +202,11 @@
               "type": "webviewer",
               "state": {
                 "url": "https://www.youtube.com/watch?v=08byW7Puvg8",
-                "title": "🤯 HOGWARTS LEGACY Is FINALLY PLAYABLE on ANDROID! HL Native Mobile Port With 60+ FPS Full Gameplay - YouTube",
+                "title": "(3) 🤯 HOGWARTS LEGACY Is FINALLY PLAYABLE on ANDROID! HL Native Mobile Port With 60+ FPS Full Gameplay - YouTube",
                 "mode": "webview"
               },
               "icon": "globe-2",
-              "title": "🤯 HOGWARTS LEGACY Is FINALLY PLAYABLE on ANDROID! HL Native Mobile Port With 60+ FPS Full Gameplay - YouTube"
+              "title": "(3) 🤯 HOGWARTS LEGACY Is FINALLY PLAYABLE on ANDROID! HL Native Mobile Port With 60+ FPS Full Gameplay - YouTube"
             }
           },
           {
@@ -236,7 +236,7 @@
             }
           }
         ],
-        "currentTab": 3
+        "currentTab": 1
       }
     ],
     "direction": "vertical"
@@ -494,10 +494,10 @@
       "obsidian-importer:Importar notas": false
     }
   },
-  "active": "f6de484b8c27dd42",
+  "active": "81dfb68f0f759d85",
   "lastOpenFiles": [
-    "01 - PROJECTS (PARA)/IQC Maintenance/catalogo_playlist_PLKunsVYqLCvc_todos_por_mes.md",
     "06 - DAILY-WEEKLY TASKS/Estudo Bíblico - 30-12-2026.md",
+    "01 - PROJECTS (PARA)/IQC Maintenance/catalogo_playlist_PLKunsVYqLCvc_todos_por_mes.md",
     "07 - INDEXES/Ceia do Senhor, Oração e Estudo Bíblico.md",
     "06 - DAILY-WEEKLY TASKS/Estudo Bíblico - 29-10-2025.md",
     "07 - INDEXES/Mensagens de Domingo.md",
