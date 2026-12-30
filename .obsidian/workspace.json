@@ -22,17 +22,27 @@
             }
           },
           {
+            "id": "81dfb68f0f759d85",
+            "type": "leaf",
+            "state": {
+              "type": "digital-garden-publication-center",
+              "state": {},
+              "icon": "book-up",
+              "title": "Publication Center"
+            }
+          },
+          {
             "id": "d9af844b00428ac7",
             "type": "leaf",
             "state": {
               "type": "webviewer",
               "state": {
-                "url": "https://notas-dario.vercel.app/05-main-notes-permanent-zettel/por-que-dividir-a-biblia-corretamente/",
-                "title": "Por que e porque dividir a Bíblia corretamente",
+                "url": "https://notas-dario.vercel.app/06-daily-weekly-tasks/estudo-biblico-30-12-2026/",
+                "title": "Estudo Bíblico - 30-12-2026",
                 "mode": "webview"
               },
               "icon": "globe-2",
-              "title": "Por que e porque dividir a Bíblia corretamente"
+              "title": "Estudo Bíblico - 30-12-2026"
             }
           },
           {
@@ -41,7 +51,7 @@
             "state": {
               "type": "markdown",
               "state": {
-                "file": "07 - INDEXES/Ceia do Senhor, Oração e Estudo Bíblico.md",
+                "file": "06 - DAILY-WEEKLY TASKS/Estudo Bíblico - 30-12-2026.md",
                 "mode": "source",
                 "source": false,
                 "backlinks": null,
@@ -58,7 +68,7 @@
                 }
               },
               "icon": "lucide-file",
-              "title": "Ceia do Senhor, Oração e Estudo Bíblico"
+              "title": "Estudo Bíblico - 30-12-2026"
             }
           },
           {
@@ -226,7 +236,7 @@
             }
           }
         ],
-        "currentTab": 2
+        "currentTab": 3
       }
     ],
     "direction": "vertical"
@@ -486,12 +496,12 @@
   },
   "active": "f6de484b8c27dd42",
   "lastOpenFiles": [
+    "01 - PROJECTS (PARA)/IQC Maintenance/catalogo_playlist_PLKunsVYqLCvc_todos_por_mes.md",
     "06 - DAILY-WEEKLY TASKS/Estudo Bíblico - 30-12-2026.md",
-    "06 - DAILY-WEEKLY TASKS/Estudo Bíblico - 29-10-2025.md",
     "07 - INDEXES/Ceia do Senhor, Oração e Estudo Bíblico.md",
+    "06 - DAILY-WEEKLY TASKS/Estudo Bíblico - 29-10-2025.md",
     "07 - INDEXES/Mensagens de Domingo.md",
     "05 - MAIN NOTES (PERMANENT ZETTEL)/Por que dividir a Bíblia corretamente.md",
-    "01 - PROJECTS (PARA)/IQC Maintenance/catalogo_playlist_PLKunsVYqLCvc_todos_por_mes.md",
     "01 - PROJECTS (PARA)/IQC Maintenance/conversa_github.md",
     "01 - PROJECTS (PARA)/IQC Maintenance/conversa_github_public_key.md",
     "01 - PROJECTS (PARA)/IQC Maintenance/conversa_github_public_key_continue.md",
