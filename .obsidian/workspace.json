@@ -22,16 +22,6 @@
             }
           },
           {
-            "id": "edd77ea112a88343",
-            "type": "leaf",
-            "state": {
-              "type": "digital-garden-publication-center",
-              "state": {},
-              "icon": "book-up",
-              "title": "Publication Center"
-            }
-          },
-          {
             "id": "d9af844b00428ac7",
             "type": "leaf",
             "state": {
@@ -49,20 +39,26 @@
             "id": "f6de484b8c27dd42",
             "type": "leaf",
             "state": {
-              "type": "kanban",
+              "type": "markdown",
               "state": {
-                "file": "07 - INDEXES/Mensagens de Domingo.md",
-                "kanbanViewState": {
-                  "kanban-plugin": "board",
-                  "list-collapse": [
-                    false,
-                    false,
-                    false
-                  ]
+                "file": "07 - INDEXES/Ceia do Senhor, Oração e Estudo Bíblico.md",
+                "mode": "source",
+                "source": false,
+                "backlinks": null,
+                "propertiesDisplay": null,
+                "inlineTitle": null,
+                "backlinkOpts": {
+                  "collapseAll": false,
+                  "extraContext": false,
+                  "sortOrder": "alphabetical",
+                  "showSearch": false,
+                  "searchQuery": "",
+                  "backlinkCollapsed": false,
+                  "unlinkedCollapsed": true
                 }
               },
-              "icon": "lucide-trello",
-              "title": "Mensagens de Domingo"
+              "icon": "lucide-file",
+              "title": "Ceia do Senhor, Oração e Estudo Bíblico"
             }
           },
           {
@@ -85,12 +81,12 @@
             "state": {
               "type": "webviewer",
               "state": {
-                "url": "https://notas-dario.vercel.app/05-main-notes-permanent-zettel/por-que-dividir-a-biblia-corretamente/",
-                "title": "Por que e porque dividir a Bíblia corretamente",
+                "url": "https://iqc.pt/",
+                "title": "Portão",
                 "mode": "webview"
               },
               "icon": "globe-2",
-              "title": "Por que e porque dividir a Bíblia corretamente"
+              "title": "Portão"
             }
           },
           {
@@ -114,7 +110,7 @@
               "type": "markdown",
               "state": {
                 "file": "05 - MAIN NOTES (PERMANENT ZETTEL)/Por que dividir a Bíblia corretamente.md",
-                "mode": "source",
+                "mode": "preview",
                 "source": false,
                 "backlinks": null,
                 "propertiesDisplay": null,
@@ -181,12 +177,12 @@
             "state": {
               "type": "webviewer",
               "state": {
-                "url": "https://notas-dario.vercel.app/07-indexes/mensagens-de-domingo/",
-                "title": "Mensagens de Domingo",
+                "url": "https://gemini.google.com/app?pli=1",
+                "title": "Google Gemini",
                 "mode": "webview"
               },
               "icon": "globe-2",
-              "title": "Mensagens de Domingo"
+              "title": "Google Gemini"
             }
           },
           {
@@ -230,7 +226,7 @@
             }
           }
         ],
-        "currentTab": 1
+        "currentTab": 2
       }
     ],
     "direction": "vertical"
@@ -488,8 +484,14 @@
       "obsidian-importer:Importar notas": false
     }
   },
-  "active": "edd77ea112a88343",
+  "active": "f6de484b8c27dd42",
   "lastOpenFiles": [
+    "06 - DAILY-WEEKLY TASKS/Estudo Bíblico - 30-12-2026.md",
+    "06 - DAILY-WEEKLY TASKS/Estudo Bíblico - 29-10-2025.md",
+    "07 - INDEXES/Ceia do Senhor, Oração e Estudo Bíblico.md",
+    "07 - INDEXES/Mensagens de Domingo.md",
+    "05 - MAIN NOTES (PERMANENT ZETTEL)/Por que dividir a Bíblia corretamente.md",
+    "01 - PROJECTS (PARA)/IQC Maintenance/catalogo_playlist_PLKunsVYqLCvc_todos_por_mes.md",
     "01 - PROJECTS (PARA)/IQC Maintenance/conversa_github.md",
     "01 - PROJECTS (PARA)/IQC Maintenance/conversa_github_public_key.md",
     "01 - PROJECTS (PARA)/IQC Maintenance/conversa_github_public_key_continue.md",
@@ -498,10 +500,7 @@
     "01 - PROJECTS (PARA)/IQC Maintenance/DOCUMENTACAO_TEMPLATE_NOTICIASDEVOCIONAIS.md",
     "01 - PROJECTS (PARA)/IQC Maintenance/Guia de atualização do Joomla no ambiente local.md",
     "01 - PROJECTS (PARA)/IQC Maintenance/guia-joomla-docker.md",
-    "05 - MAIN NOTES (PERMANENT ZETTEL)/Por que dividir a Bíblia corretamente.md",
-    "07 - INDEXES/Mensagens de Domingo.md",
     "00 - MAPS OF CONTENT/Mensagens Escritas.md",
-    "01 - PROJECTS (PARA)/IQC Maintenance/catalogo_playlist_PLKunsVYqLCvc_todos_por_mes.md",
     "10 - TAGS/2026-12.md",
     "06 - DAILY-WEEKLY TASKS/Ceia e ED - 13-12-2026.md",
     "06 - DAILY-WEEKLY TASKS/Ceia e ED - 06-12-2026.md",
@@ -513,9 +512,6 @@
     "05 - MAIN NOTES (PERMANENT ZETTEL)/Email learning and certification plan.md",
     "01 - PROJECTS (PARA)/IQC Maintenance/catalogo_iqcmultimedia_todos_por_mes.md",
     "01 - PROJECTS (PARA)/IQC Maintenance/conversa.md",
-    "05 - MAIN NOTES (PERMANENT ZETTEL)/José e o Egito.md",
-    "05 - MAIN NOTES (PERMANENT ZETTEL)/As promessas de Deus para nós hoje.md",
-    "05 - MAIN NOTES (PERMANENT ZETTEL)/Estímulos.md",
     "04 - RESOURCES MATERIAL (PARA ZETTEL)/Articles/Dario Amodei's Predictions About AI Replacing Programming Work",
     "Site IQC/Tarefas",
     "Site IQC",

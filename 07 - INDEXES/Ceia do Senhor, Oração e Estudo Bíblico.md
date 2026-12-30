@@ -14,6 +14,13 @@ dgPassFrontmatter: "true"
 Este índice cobre os tópicos e motivos de oração cobertos na Ceia do Senhor, oração e Estudos Bíblicos.
 Estão organizados por ano-mês com referências às Tags.
 
+## 2027
+### Tags (Por ano-mês)
+- 
+
+### Todas as notas (ordenadas por data ascendente)
+- 
+
 ## 2026
 ### Tags (Por ano-mês)
 - [[2026-02]]
@@ -58,6 +65,7 @@ Estão organizados por ano-mês com referências às Tags.
 - [[Ceia e ED - 15-11-2026]]
 - [[Ceia e ED - 06-12-2026]]
 - [[Ceia e ED - 13-12-2026]]
+- [[Estudo Bíblico - 30-12-2026]]
 
 ## 2025
 ### Tags (Por ano-mês)
